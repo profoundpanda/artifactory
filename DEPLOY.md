@@ -33,6 +33,7 @@ Only a few settings are environment variables. Everything else is configured in 
 | `POSTVIEW_INTERNAL_LISTEN` | no | `:8081` | Endpoints for the proxy only (on-demand TLS check). Never expose it publicly |
 | `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions. If unset, one is generated in the data directory |
 | `POSTVIEW_GOOGLE_CLIENT_ID` / `POSTVIEW_GOOGLE_CLIENT_SECRET` | no | | Can also be entered in the setup wizard |
+| `POSTVIEW_OFFICE_CONVERTER` | no | `/usr/bin/soffice` | LibreOffice binary for deck previews. Found on `PATH` automatically; `off` disables previews |
 
 ## 3. Reference setup: one VM with Docker Compose
 
@@ -68,6 +69,8 @@ If you expect more than about 50 new artifacts a week, use a wildcard certificat
 
 **Disk snapshots:** turn on your cloud's scheduled snapshots for the data disk, daily is fine, as a second line of defence alongside Postview's own backups.
 
+**Deck previews (optional):** `.pptx` decks are shown as slides when LibreOffice is installed. Build the image with `docker build --build-arg WITH_OFFICE=true .`, which adds about 500 MB. Without it, decks publish as a download with a thumbnail.
+
 **Upgrades:**
 
 ```sh
@@ -96,7 +99,7 @@ Use any VM or container service that satisfies §1.
 |---|---|---|
 | AWS | EC2 with an EBS gp3 volume; optional ALB with an ACM wildcard certificate; S3 for backups | App Runner, EFS, Fargate task-scoped storage |
 | Google Cloud | Compute Engine with a Persistent Disk (balanced); optional HTTPS load balancer with Certificate Manager; Cloud Storage for backups (S3-compatible endpoint with HMAC keys) | Cloud Run, Filestore, Cloud Storage FUSE |
-| Azure | A VM with a Managed Disk (Premium or Standard SSD); S3-compatible storage for backups | Container Apps and Container Instances volumes (Azure Files), App Service storage |
+| Azure | A VM with a Managed Disk (Premium or Standard SSD); back up to a second managed disk mounted at `/backups`, or to an S3-compatible bucket (Azure Blob Storage isn't S3-compatible) | Container Apps and Container Instances volumes (Azure Files), App Service storage |
 | Kubernetes | StatefulSet, `replicas: 1`, `Recreate`, a `ReadWriteOnce` volume on block storage; ingress with buffering off | `ReadWriteMany` / NFS volumes, more than one replica |
 | Fly.io, Railway, Render | One machine with a persistent volume | Horizontal scaling |
 
@@ -104,6 +107,6 @@ Use any VM or container service that satisfies §1.
 
 - **Health:** `GET /healthz` (process up) and `GET /readyz` (database reachable).
 - **Logs:** JSON on stderr.
-- **Backups:** Admin → Backups sets a schedule and a target (a local directory or any S3-compatible bucket). `postview backup` runs one on demand.
+- **Backups:** Admin → Backups sets a schedule and a target: a directory such as the `/backups` volume in the reference compose file, or any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2, or Google Cloud Storage with HMAC keys). **Back up now** runs one immediately. With the server stopped, `postview backup` does the same from the command line.
 - **Restore:** with the server stopped, run `postview restore --from <target> --data /data`, then start it again. Rehearse this once.
 - **Disk space:** Postview refuses new uploads and data writes when free space on `/data` runs low, and shows a warning in the admin panel. Grow the disk before that happens.

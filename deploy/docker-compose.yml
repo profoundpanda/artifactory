@@ -1,10 +1,13 @@
 services:
   postview:
-    image: ghcr.io/profoundpanda/postview:latest
+    image: ghcr.io/profoundpanda/postview-oss:latest
     restart: unless-stopped
     env_file: .env
     volumes:
       - ./data:/data
+      # Point Admin → Backups at /backups, and put this directory on a different
+      # disk, or use an S3-compatible bucket instead.
+      - ./backups:/backups
     stop_grace_period: 30s
 
   caddy:

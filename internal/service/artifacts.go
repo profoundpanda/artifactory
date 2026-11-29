@@ -45,7 +45,8 @@ type Artifacts struct {
 	guard      StorageGuard
 	data       DataStore
 
-	passwordAttempts *ratelimit.Limiter
+	passwordAttempts            *ratelimit.Limiter
+	passwordAttemptsPerArtifact *ratelimit.Limiter
 }
 
 type ArtifactsDeps struct {
@@ -64,7 +65,8 @@ func NewArtifacts(d ArtifactsDeps) *Artifacts {
 	return &Artifacts{
 		store: d.Store, blobs: d.Blobs, kinds: d.Kinds, policy: d.Policy, settings: d.Settings, audit: d.Audit,
 		contentURL: d.ContentURL, guard: d.Guard, data: d.Data,
-		passwordAttempts: ratelimit.New(10, 10*time.Minute),
+		passwordAttempts:            ratelimit.New(10, 10*time.Minute),
+		passwordAttemptsPerArtifact: ratelimit.New(100, 10*time.Minute),
 	}
 }
 

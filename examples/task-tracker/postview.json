@@ -1,0 +1,5 @@
+{
+  "collections": {
+    "tasks": { "read": "viewer", "create": "member", "update": "member", "delete": "own" }
+  }
+}

@@ -1,0 +1,22 @@
+<!doctype html><html><head><title>Lunch poll</title></head><body>
+<h1>Lunch poll</h1><p id="out">loading</p>
+<button id="tacos">Tacos</button><button id="ramen">Ramen</button>
+<script>
+async function render() {
+  const r = await window.storage.get('votes', true);
+  const votes = r ? JSON.parse(r.value) : {};
+  const mine = await window.storage.get('myvote');
+  document.getElementById('out').textContent = JSON.stringify(votes) + ' mine=' + (mine ? mine.value : 'none');
+}
+async function vote(choice) {
+  const r = await window.storage.get('votes', true);
+  const votes = r ? JSON.parse(r.value) : {};
+  votes[choice] = (votes[choice] || 0) + 1;
+  await window.storage.set('votes', JSON.stringify(votes), true);
+  await window.storage.set('myvote', choice);
+  render();
+}
+document.getElementById('tacos').onclick = () => vote('tacos');
+document.getElementById('ramen').onclick = () => vote('ramen');
+render();
+</script></body></html>

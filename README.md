@@ -2,7 +2,7 @@
 
 **Self-hosted publishing for AI-made artifacts.** Tell your assistant "publish this" and get back a link that only the right people can open. Postview hosts slides, sheets, PDFs and static web apps, plus web apps that have their own live data store.
 
-> **Status: pre-alpha.** This repository is at the planning stage, and nothing is runnable yet. The full design and build plan is in [`PLAN.md`](PLAN.md).
+> **Status: early release (v0.1).** The core works end to end and is tested. Expect rough edges, and back up your data. The design and roadmap are in [`PLAN.md`](PLAN.md).
 
 ---
 
@@ -10,10 +10,10 @@
 
 AI assistants now produce real working things: a team task tracker, a launch deck, a pricing sheet, a dashboard. Sharing them is the hard part. Pasting HTML into chat doesn't scale, public hosting isn't appropriate for internal work, and there's nowhere for a small app to keep its data.
 
-Postview is the missing piece, and it runs on your own infrastructure:
+Postview fills that gap, on your own infrastructure:
 
-- **Works from the assistant you already use.** Claude (desktop, web, Cowork, Code), ChatGPT, Codex, Cursor and VS Code all connect through one MCP URL. Setup is one time and needs no terminal.
-- **Small apps get their own data store.** Every artifact can keep live, shared data, such as tasks, votes or form entries, with no backend to write.
+- **Works from the assistant you already use.** Claude (desktop, web, Cowork, Code), ChatGPT, Codex, Cursor and VS Code connect through one MCP URL, with sign-in through your company's Google accounts. Setup is one time and needs no terminal.
+- **Small apps get their own live data.** Every artifact can keep shared data such as tasks, votes or form entries. Changes reach everyone viewing within a fraction of a second, and there's no backend to write.
 - **Access is simple:** public, public with password, internal view-only, or internal with publish rights.
 - **It's cheap to run.** One container and one disk. No database server, no queue, no cloud lock-in.
 
@@ -23,82 +23,95 @@ Postview is the missing piece, and it runs on your own infrastructure:
 "Build a task tracker for the team and publish it"
         │
         ▼
- Your assistant ──MCP──► Postview ──► https://tasks.your-artifacts-domain.com
+ Your assistant ──MCP──► Postview ──► https://team-tasks.your-artifacts-domain.com
                                        • Google sign-in for your team
                                        • tasks sync live between everyone viewing
                                        • who changed what, and when
 ```
 
-1. **Connect once.** Paste `https://artifacts.your-company.com/mcp` into your assistant's connector settings and sign in with Google.
+1. **Connect once.** An admin shares `https://artifacts.your-company.com/connect`. Each person pastes the MCP URL into their assistant's connector settings and signs in with Google.
 2. **Publish.** Ask your assistant to publish an artifact. It picks the type, uploads it, sets the access level and hands you the link.
-3. **Iterate.** "Make the chart a bar chart" either overwrites the current version or publishes a new one. Your app's data is kept either way.
+3. **Iterate.** "Make the chart a bar chart" either overwrites the current version or publishes a new one. Earlier versions stay available, an overwrite can be undone, and the app's data is kept either way.
+
+People can also drag and drop files in the dashboard, and developers can use the CLI:
+
+```sh
+postview login --server https://artifacts.your-company.com
+postview publish dist --title "Q3 dashboard"
+postview publish report.html --artifact q3-dashboard --overwrite
+```
 
 ## What you can publish
 
-| Type | From |
-|---|---|
-| Web apps | Single HTML, React (`.jsx` / `.tsx`, compiled for you), or a built site folder |
-| Web apps with data | Any of the above, using the built-in data SDK |
-| Slides | HTML decks; `.pptx` (download, plus optional PDF conversion) |
-| Sheets | `.xlsx`, `.csv` (read-only grid viewer) |
-| Documents | PDF, Markdown, images, SVG |
+| Type | From | Shown as |
+|---|---|---|
+| Web app | One `.html`, a React component (`.jsx` / `.tsx`, compiled for you), or a folder with `index.html` | The app itself, with Tailwind and common libraries available |
+| Web app with data | Any of the above, using the built-in SDK | The app, with live shared data |
+| Slides | `.pptx`, `.ppt`, `.odp`, `.key` | A deck you can page through and present (requires LibreOffice on the server; otherwise a download) |
+| Sheets | `.xlsx`, `.csv`, `.tsv` | Read-only tables with tabs, plus a download |
+| Documents | PDF, Markdown | A reader |
+| Images | PNG, JPEG, SVG, WebP, GIF | A viewer |
+
+React components can import `react`, `lucide-react`, `recharts`, `d3`, `lodash`, `papaparse`, `date-fns` and `postview`.
 
 ## Apps with their own data
 
-Every artifact can use **live collections**: JSON documents stored on your server, synced to every viewer in real time, and permission-checked on every write.
+```jsx
+import { useCollection, useMe } from 'postview'
 
-```js
-const me = await postview.me()
-const tasks = postview.collection('tasks')
-
-tasks.subscribe(render)                                   // live updates from everyone viewing
-await tasks.add({ title: 'Draft launch post', assignee: me.id })
-await tasks.update(id, { status: 'done' })                // only this field changes
+export default function Tracker() {
+  const me = useMe()
+  const [tasks, { add, update }] = useCollection('tasks')
+  return (
+    <ul>
+      {tasks.map((t) => (
+        <li key={t._id} onClick={() => update(t._id, { done: !t.done })}>{t.title}</li>
+      ))}
+      <button onClick={() => add({ title: 'New task', owner: me?.id })}>Add</button>
+    </ul>
+  )
+}
 ```
 
-Each artifact's data lives in its own SQLite file, as an append-only change log plus the current state, so you get history and attribution for free. Artifacts that already use Claude's `window.storage` API are intended to work unmodified.
+Each artifact's data lives in its own SQLite file, as an append-only change log plus the current state, so you get history and attribution for free. Who can read and write is set per collection. Artifacts written for Claude's `window.storage` API work unchanged. See [`docs/data.md`](docs/data.md) and [`examples/`](examples).
 
 ## Access levels
 
-| Level | Anyone with the link | Signed-in members |
-|---|---|---|
-| `public` | view | view |
-| `public_password` | view after password | view |
-| `internal_view` | — | view |
-| `internal_write` | — | view + publish |
-
-Owners and admins can always manage their artifacts. Each app also declares who may read and write its data, collection by collection.
+| Level | Anyone with the link | Signed-in members | Owner and admins |
+|---|---|---|---|
+| `public` | view | view | manage |
+| `public_password` | view after password | view | manage |
+| `internal_view` (default) | – | view | manage |
+| `internal_write` | – | view and publish | manage |
 
 ## Self-hosting
 
-Postview is one Go binary shipped as a Docker image. You need:
+Postview is one Go binary, shipped as a Docker image. You need:
 
 - a small VM (2 vCPU, 2–4 GB RAM) with an SSD block disk for `/data`
-- two DNS names: one for the app (`artifacts.example.com`) and a wildcard for artifacts (`*.example-usercontent.com`), so each artifact runs on its own isolated origin
+- two DNS names: one for the app (`artifacts.example.com`) and a wildcard for artifacts (`*.example-content.com`), so each artifact runs on its own isolated origin
 - a Google OAuth client for sign-in
 
-Then `docker compose up -d`, open the setup URL printed in the logs, and configure everything else in the admin panel: members, allowed domains, defaults, limits, backups and the audit log.
+```sh
+cp deploy/docker-compose.yml deploy/Caddyfile .
+cp deploy/.env.example .env      # fill in your domains
+docker compose up -d
+docker compose logs postview | grep "Finish setting up"
+```
 
-`DEPLOY.md` (coming in milestone M0) is written so a coding agent can translate it into Terraform, Pulumi, CDK, Bicep, Helm or plain Compose.
+Open the setup link from the logs, then configure everything else in the admin panel: members, allowed domains, defaults, limits, backups and the audit log.
 
-## Roadmap
+[`DEPLOY.md`](DEPLOY.md) lists the requirements and a reference setup. It's written so a coding agent can translate it into Terraform, Pulumi, CDK, Bicep, Helm or plain Compose.
 
-| Milestone | Scope |
-|---|---|
-| M0 | Skeleton: server, storage, Docker image, deploy guide |
-| M1 | Google sign-in, members, access rules |
-| M2 | Publish and serve, versions, dashboard |
-| M3 | MCP for Claude, ChatGPT, Codex; Connect page |
-| M4 | Live collections data store |
-| M5 | Slides, sheets and PDF viewers |
-| M6 | Admin panel, audit log, backups |
-| M7 | v0.1 release |
+## Development
 
-See [`PLAN.md`](PLAN.md) for the full specification.
+```sh
+make web runtime   # build the dashboard and the browser runtime once
+make dev           # http://localhost:8080 with a development sign-in
+make test
+```
 
-## Contributing
-
-The project is just starting. Issues and design discussion on [`PLAN.md`](PLAN.md) are very welcome. Contribution guidelines will land with M0.
+See [`AGENTS.md`](AGENTS.md) for how the code is organised, and [`CONTRIBUTING.md`](CONTRIBUTING.md) to contribute.
 
 ## License
 

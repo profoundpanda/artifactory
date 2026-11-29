@@ -1,6 +1,6 @@
 # Open-source self-hosted artifact server: spec & build plan
 
-Status: **Plan of record.** The working name in this doc is `postview`.
+Status: **Plan of record; milestones M0–M7 implemented.** Where the implementation deliberately differs from the original plan, the text below has been updated to match it. The working name in this doc is `postview`.
 
 ---
 
@@ -121,10 +121,10 @@ The access level governs the artifact's *content*. What a viewer can do with its
 |---|---|---|
 | `site` | Directory or `.zip` with `index.html` | Static files. SPA fallback when `index.html` is at the root |
 | `html` | Single `.html` | As is |
-| `react` | Single `.jsx` / `.tsx` | Compiled at publish time with esbuild (Go library) against a **vendored runtime**: React, Tailwind, lucide-react, recharts, d3, Papa Parse, SheetJS. Works offline |
+| `react` | Single `.jsx` / `.tsx` | Compiled at publish time with esbuild (Go library) against a **vendored runtime**: React, Tailwind, lucide-react, recharts, d3, lodash, Papa Parse, date-fns and the `postview` hooks. Works offline |
 | `markdown` | `.md` | Rendered into a clean reading template |
-| `slides` | HTML deck, or `.pptx` | HTML deck: keyboard and click navigation chrome. `.pptx`: download plus a first-slide thumbnail; optional conversion to PDF if the admin enables the LibreOffice sidecar (off by default to keep infra minimal) |
-| `sheet` | `.xlsx`, `.csv` | Read-only grid viewer with sheet tabs, rendered in the browser with SheetJS, plus download |
+| `slides` | `.pptx`, `.ppt`, `.odp`, `.key` | Converted to PDF with LibreOffice at publish time when it is installed (image built with `WITH_OFFICE=true`), shown one slide at a time with keyboard navigation and presenting. Without LibreOffice: download plus the embedded thumbnail. HTML decks publish as `html`. |
+| `sheet` | `.xlsx`, `.xlsm`, `.csv`, `.tsv` | Converted to JSON at publish time (excelize), shown as a read-only grid with sheet tabs, plus download. Browsers never parse the uploaded file. |
 | `pdf` | `.pdf` | pdf.js viewer plus download |
 | `image` / `svg` | Image files | Viewer |
 
@@ -275,7 +275,7 @@ POSTVIEW_DATA_DIR=/data
 | Defaults & limits | Default access level, upload size, the data limits in §7.5 |
 | Connect | The Connect page content, OAuth client list (revoke) |
 | API keys | All keys, last used, revoke |
-| Backups | Schedule, target (local directory or S3-compatible bucket; native Azure Blob), retention, "back up now", restore instructions |
+| Backups | Schedule, target (local directory or S3-compatible bucket), retention, "back up now", restore instructions |
 | Audit log | Logins, publishes, access changes, deletes, admin actions; filter and export as JSON |
 
 Settings live in `meta.db`, and changes take effect without a restart.
@@ -315,7 +315,7 @@ transports:  MCP (/mcp) · HTTP API (/_api) · Dashboard · Content server ({slu
 service layer ──┤── access.Can()          (the only place permissions are decided)
                 │
 interfaces:  auth.Provider · store.Store · blob.Store · artifact.Kind · appdata.Engine · backup.Target
-v1 impls:    google        · sqlite      · fs         · site/html/react/md/slides/sheet/pdf/image · changelog-sqlite · dir/s3/azblob
+v1 impls:    google        · sqlite      · fs         · site/html/react/md/slides/sheet/pdf/image · changelog-sqlite · dir/s3
 ```
 
 ### 10.1 Security notes
@@ -344,7 +344,7 @@ internal/
     site/ html/ react/ markdown/ slides/ sheet/ pdf/ image/
   appdata/               change-log engine, sync endpoints, limits
   mcp/                   tools, instructions
-  backup/  dir/ s3/ azblob/
+  backup/  dir, s3
   bundler/               hashing 
 web/                     dashboard + admin + connect pages (React, embedded via go:embed)
 sdk/                     @postview/sdk: sdk.js bundle + React hooks + window.storage shim
@@ -369,8 +369,8 @@ Each milestone ends with a demo and its acceptance criteria green in CI.
 | **M2** | Publish & serve | Publish protocol, overwrite/new/restore, revisions, `site`/`html`/`react`/`markdown`/`image` kinds, content server with password gate, dashboard (list, detail, versions, access dialog, upload) | Upload a JSX file in the dashboard, share as `internal_view`, open as another member; overwrite and new both behave per §6 |
 | **M3** | Assistants | Remote MCP + OAuth AS (dynamic client registration), tools in §6.4, upload paths in §6.3, Connect page, MCP instructions + `SKILL.md`, CLI on the new API | "Publish this" works end to end from Claude Desktop, ChatGPT, Codex and Claude Code; client matrix in §3.2 verified and documented |
 | **M4** | Live data | `appdata` engine, sync endpoints, SDK + React hooks, collection permissions, `me` / `people`, `window.storage` shim, limits, owner data view | Two browsers see each other's task changes within 1 s; permission tests pass; an unmodified `window.storage` Claude artifact works |
-| **M5** | Documents | `slides` (HTML deck chrome; pptx download/thumbnail; optional LibreOffice sidecar), `sheet`, `pdf` viewers | A pptx, an xlsx and a pdf published from ChatGPT or Claude render or download correctly |
-| **M6** | Admin & ops | Full admin panel (§8), audit log, backups (dir/S3/Azure Blob) + restore, disk guard, trash, limits UI | Restore drill from a bucket onto a fresh VM succeeds |
+| **M5** | Documents | `slides` (LibreOffice conversion or download/thumbnail), `sheet`, `pdf` viewers | A pptx, an xlsx and a pdf published from ChatGPT or Claude render or download correctly |
+| **M6** | Admin & ops | Full admin panel (§8), audit log, backups (dir/S3) + restore, disk guard, trash, limits UI | Restore drill from a bucket onto a fresh VM succeeds |
 | **M7** | Release v0.1 | Docs site, examples, security review, load test (1k artifacts, 200 concurrent viewers on a 2-vCPU VM), upgrade path | Tagged release; a fresh install by following `DEPLOY.md` with an agent succeeds on AWS, GCP and Azure |
 
 **Ordering:** M0–M2 are sequential. M3 and M4 can run in parallel after M2. M5 and M6 can run in parallel after M3.
@@ -388,6 +388,6 @@ Each milestone ends with a demo and its acceptance criteria green in CI.
 
 1. **Name:** keep `postview`, or rename before the first public release? (License is settled: Apache-2.0.)
 2. **Internal-only instances** (no public ingress): out of scope for v1. When added, they'd use a local stdio MCP shipped as a `.mcpb` for Claude Desktop and a config snippet for Codex. ChatGPT would likely still need public reachability.
-3. **pptx rendering:** is download plus thumbnail plus an optional LibreOffice sidecar enough for v0.1?
+3. **pptx rendering:** LibreOffice in an optional image variant, with download plus thumbnail otherwise. Revisit if a lighter renderer appears.
 4. **Anonymous writes on public apps** (public poll or form): proposed later, as an owner opt-in with rate limits.
 5. **Email:** SMTP optional for invites and access notices, or copy-link only in v0.1?

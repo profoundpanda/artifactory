@@ -36,12 +36,13 @@ func (s *Artifacts) Open(ctx context.Context, p access.Principal, a *domain.Arti
 }
 
 // CheckPassword verifies a visitor's password for a password-protected artifact.
-// Attempts are limited per artifact and client.
+// Attempts are limited per client and, because client addresses can be spoofed
+// behind some proxies, per artifact as well.
 func (s *Artifacts) CheckPassword(a *domain.Artifact, password, client string) error {
 	if a.Access != domain.AccessPublicPassword || a.PasswordHash == "" {
 		return domain.NewError(domain.ErrInvalid, "this artifact has no password")
 	}
-	if !s.passwordAttempts.Allow(a.ID + "|" + client) {
+	if !s.passwordAttempts.Allow(a.ID+"|"+client) || !s.passwordAttemptsPerArtifact.Allow(a.ID) {
 		return domain.NewError(domain.ErrRateLimited, "too many attempts; wait a few minutes and try again")
 	}
 	if !auth.VerifyPassword(password, a.PasswordHash) {
