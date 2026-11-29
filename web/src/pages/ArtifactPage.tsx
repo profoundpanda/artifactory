@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, History, Settings, Trash2, Upload, Undo2 } from 'lucide-react'
 import { AccessFields } from '../components/AccessFields'
+import { DataPanel } from '../components/DataPanel'
 import { KindIcon, kindLabels } from '../components/KindIcon'
 import { PublishDialog } from '../components/PublishDialog'
 import { Avatar, Badge, Button, Card, ErrorBanner, Field, Input, LinkButton, Modal, Spinner } from '../components/ui'
@@ -159,6 +160,8 @@ export function ArtifactPage() {
           </Card>
         </section>
       )}
+
+      {a.permissions.canManage && !a.deletedAt && <DataPanel artifactId={a.id} />}
 
       {dialog === 'publish' && (
         <PublishDialog

@@ -14,6 +14,7 @@ import (
 
 	"github.com/profoundpanda/postview-oss/internal/access"
 	"github.com/profoundpanda/postview-oss/internal/api"
+	"github.com/profoundpanda/postview-oss/internal/appdata"
 	"github.com/profoundpanda/postview-oss/internal/auth"
 	"github.com/profoundpanda/postview-oss/internal/auth/devlogin"
 	"github.com/profoundpanda/postview-oss/internal/auth/google"
@@ -21,6 +22,7 @@ import (
 	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
 	"github.com/profoundpanda/postview-oss/internal/config"
 	"github.com/profoundpanda/postview-oss/internal/content"
+	"github.com/profoundpanda/postview-oss/internal/datahttp"
 	"github.com/profoundpanda/postview-oss/internal/lock"
 	"github.com/profoundpanda/postview-oss/internal/mcpserver"
 	"github.com/profoundpanda/postview-oss/internal/oauth"
@@ -44,6 +46,8 @@ type App struct {
 	accounts  *service.Accounts
 	artifacts *service.Artifacts
 	uploads   *service.Uploads
+	data      *service.Data
+	writes    limiterCache
 	handler   http.Handler
 	jobs      []job
 	closers   []func() error
@@ -106,6 +110,14 @@ func (a *App) init(ctx context.Context) error {
 		Audit:      audit,
 		ContentURL: a.cfg.ContentOrigin,
 	})
+	engine, err := appdata.NewEngine(filepath.Join(a.cfg.DataDir, "apps"), a.dataLimits)
+	if err != nil {
+		return err
+	}
+	a.closers = append(a.closers, engine.Close)
+	a.data = service.NewData(engine, a.artifacts, st)
+	a.artifacts.SetData(a.data)
+
 	keys := service.NewKeys(st, audit)
 	bearer := auth.NewBearer(st)
 	activity := service.NewActivity()
@@ -117,6 +129,7 @@ func (a *App) init(ctx context.Context) error {
 		Artifacts:           a.artifacts,
 		Uploads:             a.uploads,
 		Bearer:              bearer,
+		Data:                a.data,
 		ResourceMetadataURL: oauthServer.ResourceMetadataURL(),
 		DashboardURL:        a.cfg.URL,
 		Activity:            activity,
@@ -128,6 +141,7 @@ func (a *App) init(ctx context.Context) error {
 		Blobs:     a.blobs,
 		Handoff:   handoff,
 		Assets:    content.Mounts{"": sdk.FS(), "runtime": jsruntime.FS()},
+		Data:      datahttp.New(a.data, a.writeLimiter),
 	})
 
 	mux := http.NewServeMux()
@@ -149,6 +163,7 @@ func (a *App) init(ctx context.Context) error {
 		Uploads:   a.uploads,
 		OAuth:     oauthServer,
 		Activity:  activity,
+		Data:      a.data,
 	}).Register(mux)
 	oauthServer.Routes(mux, sessions.User, "/oauth/consent")
 	mux.Handle("/mcp", mcp.Handler())
@@ -167,6 +182,7 @@ func (a *App) init(ctx context.Context) error {
 		job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials},
 		job{name: "empty-trash", interval: 6 * time.Hour, run: a.emptyTrash},
 		job{name: "sweep-uploads", interval: 15 * time.Minute, run: a.uploads.Sweep},
+		job{name: "close-idle-app-data", interval: time.Minute, run: func(ctx context.Context) error { return engine.CloseIdle(ctx, 10*time.Minute) }},
 	)
 	return a.announceSetup(ctx)
 }
