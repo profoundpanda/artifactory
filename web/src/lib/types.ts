@@ -58,3 +58,56 @@ export interface AuditEntry {
   targetId?: string
   detail?: unknown
 }
+
+export interface Person {
+  id: string
+  name: string
+  email: string
+  avatarUrl?: string
+}
+
+export interface Artifact {
+  id: string
+  slug: string
+  title: string
+  kind: string
+  ownerId: string
+  access: AccessLevel
+  currentVersion: number
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string
+  url: string
+  owner?: Person
+  hasPassword: boolean
+  permissions: { canWrite: boolean; canManage: boolean }
+}
+
+export interface Revision {
+  id: string
+  versionId: string
+  kind: string
+  replacedBy: string
+  replacedAt: string
+}
+
+export interface Version {
+  id: string
+  number: number
+  kind: string
+  message?: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  author?: Person
+  revisions?: Revision[]
+  url: string
+}
+
+export interface PublishResult {
+  artifact: Artifact
+  version: Version
+  created: boolean
+  url: string
+  mode: 'new' | 'overwrite'
+}

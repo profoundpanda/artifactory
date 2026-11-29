@@ -40,3 +40,13 @@ func TestPKCE(t *testing.T) {
 		t.Fatal("pkce mismatch")
 	}
 }
+
+func TestPassword(t *testing.T) {
+	h, err := HashPassword("correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifyPassword("correct horse", h) || VerifyPassword("wrong", h) {
+		t.Fatal("password verification mismatch")
+	}
+}

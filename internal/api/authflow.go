@@ -147,7 +147,7 @@ func (a *API) contentSlug(u *url.URL) (string, bool) {
 
 // safeNext keeps post-login redirects on this origin.
 func safeNext(next string) string {
-	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") {
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") {
 		return "/"
 	}
 	return next

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/profoundpanda/postview-oss/internal/access"
 	"github.com/profoundpanda/postview-oss/internal/api"
 	"github.com/profoundpanda/postview-oss/internal/auth"
 	"github.com/profoundpanda/postview-oss/internal/auth/devlogin"
@@ -19,25 +20,29 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/blob"
 	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
 	"github.com/profoundpanda/postview-oss/internal/config"
+	"github.com/profoundpanda/postview-oss/internal/content"
 	"github.com/profoundpanda/postview-oss/internal/lock"
 	"github.com/profoundpanda/postview-oss/internal/server"
 	"github.com/profoundpanda/postview-oss/internal/service"
 	"github.com/profoundpanda/postview-oss/internal/settings"
 	"github.com/profoundpanda/postview-oss/internal/store"
 	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview-oss/jsruntime"
+	"github.com/profoundpanda/postview-oss/sdk"
 	"github.com/profoundpanda/postview-oss/web"
 )
 
 type App struct {
-	cfg      *config.Config
-	lock     *lock.Lock
-	store    store.Store
-	blobs    blob.Store
-	settings *settings.Service
-	accounts *service.Accounts
-	handler  http.Handler
-	jobs     []job
-	closers  []func() error
+	cfg       *config.Config
+	lock      *lock.Lock
+	store     store.Store
+	blobs     blob.Store
+	settings  *settings.Service
+	accounts  *service.Accounts
+	artifacts *service.Artifacts
+	handler   http.Handler
+	jobs      []job
+	closers   []func() error
 }
 
 type job struct {
@@ -88,6 +93,22 @@ func (a *App) init(ctx context.Context) error {
 	}
 	audit := service.NewAuditor(st)
 	a.accounts = service.NewAccounts(st, a.settings, audit)
+	a.artifacts = service.NewArtifacts(service.ArtifactsDeps{
+		Store:      st,
+		Blobs:      a.blobs,
+		Kinds:      kinds(),
+		Policy:     access.DefaultPolicy(),
+		Settings:   a.settings,
+		Audit:      audit,
+		ContentURL: a.cfg.ContentOrigin,
+	})
+	contentServer := content.New(content.Deps{
+		Config:    a.cfg,
+		Artifacts: a.artifacts,
+		Blobs:     a.blobs,
+		Handoff:   handoff,
+		Assets:    content.Mounts{"": sdk.FS(), "runtime": jsruntime.FS()},
+	})
 
 	mux := http.NewServeMux()
 	api.New(api.Deps{
@@ -102,14 +123,18 @@ func (a *App) init(ctx context.Context) error {
 		Accounts:  a.accounts,
 		Audit:     audit,
 		Setup:     service.NewSetup(a.cfg, a.accounts, a.settings),
+		Artifacts: a.artifacts,
 	}).Register(mux)
 	if a.cfg.DevLogin {
 		mux.HandleFunc("GET /auth/dev/login", devlogin.LoginForm(a.cfg.URL("/auth/dev/callback")))
 	}
 	mux.Handle("/", server.SPA(web.Dist()))
 
-	a.handler = server.New(a.cfg, mux, nil, a.ready)
-	a.jobs = append(a.jobs, job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials})
+	a.handler = server.New(a.cfg, mux, contentServer, a.ready)
+	a.jobs = append(a.jobs,
+		job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials},
+		job{name: "empty-trash", interval: 6 * time.Hour, run: a.emptyTrash},
+	)
 	return a.announceSetup(ctx)
 }
 
@@ -135,6 +160,19 @@ func (a *App) announceSetup(ctx context.Context) error {
 func (a *App) expireCredentials(ctx context.Context) error {
 	now := time.Now()
 	return errors.Join(a.store.DeleteExpiredSessions(ctx, now), a.store.DeleteExpiredOAuth(ctx, now))
+}
+
+const (
+	trashRetention    = 7 * 24 * time.Hour
+	revisionRetention = 30 * 24 * time.Hour
+)
+
+func (a *App) emptyTrash(ctx context.Context) error {
+	now := time.Now()
+	return errors.Join(
+		a.artifacts.PurgeTrash(ctx, now.Add(-trashRetention)),
+		a.store.DeleteRevisionsBefore(ctx, now.Add(-revisionRetention)),
+	)
 }
 
 func (a *App) ready(ctx context.Context) error {

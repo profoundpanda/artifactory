@@ -1,0 +1,689 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/profoundpanda/postview-oss/internal/access"
+	"github.com/profoundpanda/postview-oss/internal/artifact"
+	"github.com/profoundpanda/postview-oss/internal/auth"
+	"github.com/profoundpanda/postview-oss/internal/blob"
+	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview-oss/internal/ratelimit"
+	"github.com/profoundpanda/postview-oss/internal/settings"
+	"github.com/profoundpanda/postview-oss/internal/store"
+)
+
+type PublishMode string
+
+const (
+	ModeNew       PublishMode = "new"
+	ModeOverwrite PublishMode = "overwrite"
+)
+
+// StorageGuard refuses writes when the data disk is nearly full.
+type StorageGuard interface{ CheckWritable() error }
+
+// DataStore is the part of the app data engine the artifact service needs.
+type DataStore interface {
+	Delete(ctx context.Context, artifactID string) error
+}
+
+type Artifacts struct {
+	store      store.Store
+	blobs      blob.Store
+	kinds      *artifact.Registry
+	policy     *access.Policy
+	settings   *settings.Service
+	audit      *Auditor
+	contentURL func(slug string) string
+	guard      StorageGuard
+	data       DataStore
+
+	passwordAttempts *ratelimit.Limiter
+}
+
+type ArtifactsDeps struct {
+	Store      store.Store
+	Blobs      blob.Store
+	Kinds      *artifact.Registry
+	Policy     *access.Policy
+	Settings   *settings.Service
+	Audit      *Auditor
+	ContentURL func(slug string) string
+	Guard      StorageGuard
+	Data       DataStore
+}
+
+func NewArtifacts(d ArtifactsDeps) *Artifacts {
+	return &Artifacts{
+		store: d.Store, blobs: d.Blobs, kinds: d.Kinds, policy: d.Policy, settings: d.Settings, audit: d.Audit,
+		contentURL: d.ContentURL, guard: d.Guard, data: d.Data,
+		passwordAttempts: ratelimit.New(10, 10*time.Minute),
+	}
+}
+
+func (s *Artifacts) SetData(d DataStore) { s.data = d }
+
+type Permissions struct {
+	CanWrite  bool `json:"canWrite"`
+	CanManage bool `json:"canManage"`
+}
+
+type Person struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	AvatarURL string `json:"avatarUrl,omitempty"`
+}
+
+type ArtifactView struct {
+	domain.Artifact
+	URL         string      `json:"url"`
+	Owner       *Person     `json:"owner,omitempty"`
+	Permissions Permissions `json:"permissions"`
+	HasPassword bool        `json:"hasPassword"`
+}
+
+func (s *Artifacts) view(ctx context.Context, p access.Principal, a *domain.Artifact, owners map[string]*Person) *ArtifactView {
+	v := &ArtifactView{
+		Artifact:    *a,
+		URL:         s.contentURL(a.Slug) + "/",
+		HasPassword: a.HasPassword(),
+		Permissions: Permissions{CanWrite: s.policy.Can(p, access.Write, a), CanManage: s.policy.Can(p, access.Manage, a)},
+	}
+	if owner, ok := owners[a.OwnerID]; ok {
+		v.Owner = owner
+	} else if u, err := s.store.GetUser(ctx, a.OwnerID); err == nil {
+		v.Owner = personOf(u)
+		if owners != nil {
+			owners[a.OwnerID] = v.Owner
+		}
+	}
+	return v
+}
+
+func personOf(u *domain.User) *Person {
+	return &Person{ID: u.ID, Name: u.Name, Email: u.Email, AvatarURL: u.AvatarURL}
+}
+
+// Find looks an artifact up by ID or slug.
+func (s *Artifacts) Find(ctx context.Context, ref string) (*domain.Artifact, error) {
+	a, err := s.store.GetArtifact(ctx, ref)
+	if errors.Is(err, domain.ErrNotFound) {
+		a, err = s.store.GetArtifactBySlug(ctx, strings.ToLower(ref))
+	}
+	return a, err
+}
+
+func (s *Artifacts) Get(ctx context.Context, p access.Principal, ref string) (*ArtifactView, error) {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !s.policy.Can(p, access.View, a) && !s.policy.Can(p, access.Manage, a) {
+		return nil, notVisible(p)
+	}
+	return s.view(ctx, p, a, nil), nil
+}
+
+func notVisible(p access.Principal) error {
+	if !p.Authenticated() {
+		return domain.ErrUnauthorized
+	}
+	return domain.ErrNotFound
+}
+
+type ListFilter struct {
+	Mine    bool
+	Query   string
+	Deleted bool
+}
+
+func (s *Artifacts) List(ctx context.Context, p access.Principal, f ListFilter) ([]*ArtifactView, error) {
+	if !p.Authenticated() {
+		return nil, domain.ErrUnauthorized
+	}
+	filter := store.ArtifactFilter{Search: f.Query, OnlyDeleted: f.Deleted}
+	if f.Mine {
+		filter.OwnerID = p.UserID()
+	}
+	list, err := s.store.ListArtifacts(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	owners := map[string]*Person{}
+	out := []*ArtifactView{}
+	action := access.View
+	if f.Deleted {
+		action = access.Manage
+	}
+	for i := range list {
+		if s.policy.Can(p, action, &list[i]) {
+			out = append(out, s.view(ctx, p, &list[i], owners))
+		}
+	}
+	return out, nil
+}
+
+// Missing reports which hashes still need uploading before a publish.
+func (s *Artifacts) Missing(ctx context.Context, p access.Principal, hashes []string) ([]string, error) {
+	if !p.Authenticated() {
+		return nil, domain.ErrUnauthorized
+	}
+	missing := []string{}
+	seen := map[string]bool{}
+	for _, h := range hashes {
+		if seen[h] {
+			continue
+		}
+		seen[h] = true
+		if !blob.ValidHash(h) {
+			return nil, domain.NewError(domain.ErrInvalid, "file hashes must be lowercase hex sha256")
+		}
+		ok, err := s.blobs.Exists(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			missing = append(missing, h)
+		}
+	}
+	return missing, nil
+}
+
+func (s *Artifacts) MaxUploadBytes(ctx context.Context) int64 {
+	cfg, err := s.settings.Get(ctx)
+	if err != nil || cfg.Limits.MaxUploadMB <= 0 {
+		return 100 << 20
+	}
+	return int64(cfg.Limits.MaxUploadMB) << 20
+}
+
+func (s *Artifacts) checkWritable() error {
+	if s.guard == nil {
+		return nil
+	}
+	return s.guard.CheckWritable()
+}
+
+// Upload stores one blob. The content is verified against its hash.
+func (s *Artifacts) Upload(ctx context.Context, p access.Principal, hash string, body io.Reader) (int64, error) {
+	if !p.Authenticated() {
+		return 0, domain.ErrUnauthorized
+	}
+	if err := s.checkWritable(); err != nil {
+		return 0, err
+	}
+	n, err := s.blobs.Put(ctx, hash, body)
+	if errors.Is(err, blob.ErrHashMismatch) {
+		return 0, domain.NewError(domain.ErrInvalid, "uploaded content does not match its sha256 hash")
+	}
+	return n, err
+}
+
+type PublishInput struct {
+	Artifact        string             `json:"artifact,omitempty"`
+	Title           string             `json:"title,omitempty"`
+	Slug            string             `json:"slug,omitempty"`
+	Kind            string             `json:"kind,omitempty"`
+	Mode            PublishMode        `json:"mode,omitempty"`
+	ExpectedVersion int                `json:"expectedVersion,omitempty"`
+	Message         string             `json:"message,omitempty"`
+	Access          domain.AccessLevel `json:"access,omitempty"`
+	Password        string             `json:"password,omitempty"`
+	Files           []artifact.File    `json:"files"`
+}
+
+type PublishResult struct {
+	Artifact *ArtifactView  `json:"artifact"`
+	Version  domain.Version `json:"version"`
+	Created  bool           `json:"created"`
+	URL      string         `json:"url"`
+	Mode     PublishMode    `json:"mode"`
+}
+
+func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishInput) (*PublishResult, error) {
+	if !p.Authenticated() {
+		return nil, domain.ErrUnauthorized
+	}
+	if err := s.checkWritable(); err != nil {
+		return nil, err
+	}
+	if in.Mode == "" {
+		in.Mode = ModeNew
+	}
+	if in.Mode != ModeNew && in.Mode != ModeOverwrite {
+		return nil, domain.NewError(domain.ErrInvalid, `mode must be "new" or "overwrite"`)
+	}
+
+	var existing *domain.Artifact
+	if in.Artifact != "" {
+		a, err := s.Find(ctx, in.Artifact)
+		if err != nil {
+			return nil, err
+		}
+		if !s.policy.Can(p, access.Write, a) {
+			return nil, domain.NewError(domain.ErrForbidden, "you can view this artifact but not publish to it")
+		}
+		existing = a
+	}
+
+	files, err := s.prepareFiles(ctx, in.Files)
+	if err != nil {
+		return nil, err
+	}
+	kind, err := s.kinds.Resolve(files, in.Kind)
+	if err != nil {
+		return nil, err
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" && existing != nil {
+		title = existing.Title
+	}
+	built, err := kind.Build(ctx, artifact.Input{Title: title, Files: files, Source: blobSource{s.blobs}})
+	if err != nil {
+		return nil, err
+	}
+	manifest, refs, err := s.storeOutput(ctx, built)
+	if err != nil {
+		return nil, err
+	}
+	if title == "" {
+		title = defaultTitle(files)
+	}
+
+	var result *PublishResult
+	err = s.store.WithTx(ctx, func(tx store.Store) error {
+		var err error
+		if existing == nil {
+			result, err = s.create(ctx, tx, p, in, title, kind.Name(), manifest, built.DataConfig)
+		} else {
+			result, err = s.update(ctx, tx, p, existing, in, title, kind.Name(), manifest, built.DataConfig)
+		}
+		if err != nil {
+			return err
+		}
+		return tx.AddBlobRefs(ctx, result.Artifact.ID, refs)
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.audit.Record(ctx, p.User, "artifact.publish", "artifact", result.Artifact.ID, map[string]any{
+		"slug": result.Artifact.Slug, "version": result.Version.Number, "mode": result.Mode, "kind": kind.Name(),
+	})
+	return result, nil
+}
+
+func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Principal, in PublishInput, title, kind string, manifest domain.Manifest, dataConfig json.RawMessage) (*PublishResult, error) {
+	cfg, err := s.settings.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	level := in.Access
+	if level == "" {
+		level = cfg.DefaultAccess
+	}
+	if !level.Valid() {
+		return nil, domain.NewError(domain.ErrInvalid, "access must be public, public_password, internal_view or internal_write")
+	}
+	passwordHash, err := passwordFor(level, in.Password, "")
+	if err != nil {
+		return nil, err
+	}
+	slug := in.Slug
+	if slug != "" {
+		if err := ValidateSlug(slug); err != nil {
+			return nil, err
+		}
+		if taken, err := tx.SlugTaken(ctx, slug); err != nil {
+			return nil, err
+		} else if taken {
+			return nil, domain.NewError(domain.ErrConflict, fmt.Sprintf("the link name %q is already used", slug))
+		}
+	} else if slug, err = uniqueSlug(ctx, tx, Slugify(title)); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, CreatedAt: now, UpdatedAt: now}
+	v := &domain.Version{ID: newID(), ArtifactID: a.ID, Number: 1, Kind: kind, Manifest: manifest, DataConfig: dataConfig, Message: in.Message, CreatedBy: p.UserID(), CreatedAt: now, UpdatedAt: now}
+	if err := tx.CreateArtifact(ctx, a); err != nil {
+		return nil, err
+	}
+	if err := tx.CreateVersion(ctx, v); err != nil {
+		return nil, err
+	}
+	a.CurrentVersionID, a.CurrentVersion = v.ID, v.Number
+	if err := tx.UpdateArtifact(ctx, a); err != nil {
+		return nil, err
+	}
+	view := s.view(ctx, p, a, nil)
+	return &PublishResult{Artifact: view, Version: *v, Created: true, URL: view.URL, Mode: ModeNew}, nil
+}
+
+func (s *Artifacts) update(ctx context.Context, tx store.Store, p access.Principal, a *domain.Artifact, in PublishInput, title, kind string, manifest domain.Manifest, dataConfig json.RawMessage) (*PublishResult, error) {
+	a, err := tx.GetArtifact(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	if in.ExpectedVersion > 0 && in.ExpectedVersion != a.CurrentVersion {
+		return nil, domain.NewError(domain.ErrConflict, fmt.Sprintf("the artifact is now at version %d, not %d; fetch it again before publishing", a.CurrentVersion, in.ExpectedVersion))
+	}
+	now := time.Now()
+	mode := in.Mode
+	var v *domain.Version
+	if mode == ModeOverwrite && a.CurrentVersionID != "" {
+		if v, err = tx.GetVersion(ctx, a.CurrentVersionID); err != nil {
+			return nil, err
+		}
+		rev := &domain.Revision{ID: newID(), VersionID: v.ID, Kind: v.Kind, Manifest: v.Manifest, DataConfig: v.DataConfig, ReplacedBy: p.UserID(), ReplacedAt: now}
+		if err := tx.CreateRevision(ctx, rev); err != nil {
+			return nil, err
+		}
+		v.Kind, v.Manifest, v.DataConfig, v.UpdatedAt = kind, manifest, dataConfig, now
+		if in.Message != "" {
+			v.Message = in.Message
+		}
+		if err := tx.UpdateVersionContent(ctx, v); err != nil {
+			return nil, err
+		}
+	} else {
+		mode = ModeNew
+		max, err := tx.MaxVersionNumber(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		v = &domain.Version{ID: newID(), ArtifactID: a.ID, Number: max + 1, Kind: kind, Manifest: manifest, DataConfig: dataConfig, Message: in.Message, CreatedBy: p.UserID(), CreatedAt: now, UpdatedAt: now}
+		if err := tx.CreateVersion(ctx, v); err != nil {
+			return nil, err
+		}
+	}
+	a.Title, a.Kind, a.CurrentVersionID, a.CurrentVersion, a.UpdatedAt = title, kind, v.ID, v.Number, now
+	if err := tx.UpdateArtifact(ctx, a); err != nil {
+		return nil, err
+	}
+	view := s.view(ctx, p, a, nil)
+	return &PublishResult{Artifact: view, Version: *v, URL: view.URL, Mode: mode}, nil
+}
+
+func passwordFor(level domain.AccessLevel, password, current string) (string, error) {
+	if level != domain.AccessPublicPassword {
+		return "", nil
+	}
+	if password == "" {
+		if current != "" {
+			return current, nil
+		}
+		return "", domain.NewError(domain.ErrInvalid, "set a password for public, password-protected access")
+	}
+	if len(password) < 6 {
+		return "", domain.NewError(domain.ErrInvalid, "passwords must be at least 6 characters")
+	}
+	return auth.HashPassword(password)
+}
+
+func defaultTitle(files []artifact.File) string {
+	if len(files) == 1 {
+		name := files[0].Path
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[i+1:]
+		}
+		if i := strings.LastIndex(name, "."); i > 0 {
+			name = name[:i]
+		}
+		return name
+	}
+	return "Untitled"
+}
+
+type ArtifactPatch struct {
+	Title    *string             `json:"title,omitempty"`
+	Slug     *string             `json:"slug,omitempty"`
+	Access   *domain.AccessLevel `json:"access,omitempty"`
+	Password *string             `json:"password,omitempty"`
+	OwnerID  *string             `json:"ownerId,omitempty"`
+}
+
+func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, patch ArtifactPatch) (*ArtifactView, error) {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !s.policy.Can(p, access.Manage, a) {
+		return nil, domain.NewError(domain.ErrForbidden, "only the owner or an administrator can change this artifact's settings")
+	}
+	err = s.store.WithTx(ctx, func(tx store.Store) error {
+		if patch.Title != nil {
+			if t := strings.TrimSpace(*patch.Title); t != "" {
+				a.Title = t
+			}
+		}
+		if patch.Slug != nil && *patch.Slug != a.Slug {
+			if err := ValidateSlug(*patch.Slug); err != nil {
+				return err
+			}
+			if taken, err := tx.SlugTaken(ctx, *patch.Slug); err != nil {
+				return err
+			} else if taken {
+				return domain.NewError(domain.ErrConflict, fmt.Sprintf("the link name %q is already used", *patch.Slug))
+			}
+			a.Slug = *patch.Slug
+		}
+		level := a.Access
+		if patch.Access != nil {
+			if !patch.Access.Valid() {
+				return domain.NewError(domain.ErrInvalid, "access must be public, public_password, internal_view or internal_write")
+			}
+			level = *patch.Access
+		}
+		password := ""
+		if patch.Password != nil {
+			password = *patch.Password
+		}
+		hash, err := passwordFor(level, password, a.PasswordHash)
+		if err != nil {
+			return err
+		}
+		a.Access, a.PasswordHash = level, hash
+		if patch.OwnerID != nil && *patch.OwnerID != a.OwnerID {
+			if !p.User.IsAdmin() {
+				return domain.NewError(domain.ErrForbidden, "only administrators can transfer ownership")
+			}
+			owner, err := tx.GetUser(ctx, *patch.OwnerID)
+			if err != nil {
+				return err
+			}
+			a.OwnerID = owner.ID
+		}
+		a.UpdatedAt = time.Now()
+		return tx.UpdateArtifact(ctx, a)
+	})
+	if err != nil {
+		return nil, err
+	}
+	detail := map[string]any{}
+	if patch.Access != nil {
+		detail["access"] = *patch.Access
+	}
+	if patch.Slug != nil {
+		detail["slug"] = *patch.Slug
+	}
+	if patch.Password != nil {
+		detail["passwordChanged"] = true
+	}
+	if patch.OwnerID != nil {
+		detail["ownerId"] = *patch.OwnerID
+	}
+	s.audit.Record(ctx, p.User, "artifact.update", "artifact", a.ID, detail)
+	return s.view(ctx, p, a, nil), nil
+}
+
+type VersionView struct {
+	domain.Version
+	Author    *Person           `json:"author,omitempty"`
+	Revisions []domain.Revision `json:"revisions,omitempty"`
+	URL       string            `json:"url"`
+}
+
+func (s *Artifacts) Versions(ctx context.Context, p access.Principal, ref string) ([]VersionView, error) {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !s.policy.Can(p, access.View, a) {
+		return nil, notVisible(p)
+	}
+	versions, err := s.store.ListVersions(ctx, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	canWrite := s.policy.Can(p, access.Write, a)
+	people := map[string]*Person{}
+	out := make([]VersionView, 0, len(versions))
+	for _, v := range versions {
+		vv := VersionView{Version: v, URL: fmt.Sprintf("%s/v%d/", s.contentURL(a.Slug), v.Number)}
+		if person, ok := people[v.CreatedBy]; ok {
+			vv.Author = person
+		} else if u, err := s.store.GetUser(ctx, v.CreatedBy); err == nil {
+			vv.Author = personOf(u)
+			people[v.CreatedBy] = vv.Author
+		}
+		if canWrite {
+			if vv.Revisions, err = s.store.ListRevisions(ctx, v.ID); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, vv)
+	}
+	return out, nil
+}
+
+// Restore publishes a copy of an earlier version as the newest version.
+func (s *Artifacts) Restore(ctx context.Context, p access.Principal, ref string, number int) (*PublishResult, error) {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !s.policy.Can(p, access.Write, a) {
+		return nil, domain.ErrForbidden
+	}
+	old, err := s.store.GetVersionByNumber(ctx, a.ID, number)
+	if err != nil {
+		return nil, err
+	}
+	return s.republish(ctx, p, a, old.Kind, old.Manifest, old.DataConfig, fmt.Sprintf("Restored from version %d", number), ModeNew)
+}
+
+// RestoreRevision puts back what a version held before it was overwritten.
+func (s *Artifacts) RestoreRevision(ctx context.Context, p access.Principal, ref, revisionID string) (*PublishResult, error) {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !s.policy.Can(p, access.Write, a) {
+		return nil, domain.ErrForbidden
+	}
+	rev, err := s.store.GetRevision(ctx, revisionID)
+	if err != nil {
+		return nil, err
+	}
+	if rev.VersionID != a.CurrentVersionID {
+		return nil, domain.NewError(domain.ErrInvalid, "only revisions of the current version can be restored")
+	}
+	return s.republish(ctx, p, a, rev.Kind, rev.Manifest, rev.DataConfig, "Undid an overwrite", ModeOverwrite)
+}
+
+func (s *Artifacts) republish(ctx context.Context, p access.Principal, a *domain.Artifact, kind string, manifest domain.Manifest, dataConfig json.RawMessage, message string, mode PublishMode) (*PublishResult, error) {
+	var result *PublishResult
+	err := s.store.WithTx(ctx, func(tx store.Store) error {
+		var err error
+		result, err = s.update(ctx, tx, p, a, PublishInput{Mode: mode, Message: message}, a.Title, kind, manifest, dataConfig)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.audit.Record(ctx, p.User, "artifact.restore", "artifact", a.ID, map[string]any{"version": result.Version.Number, "mode": mode})
+	return result, nil
+}
+
+func (s *Artifacts) Trash(ctx context.Context, p access.Principal, ref string) error {
+	return s.setDeleted(ctx, p, ref, true)
+}
+
+func (s *Artifacts) Untrash(ctx context.Context, p access.Principal, ref string) error {
+	return s.setDeleted(ctx, p, ref, false)
+}
+
+func (s *Artifacts) setDeleted(ctx context.Context, p access.Principal, ref string, deleted bool) error {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if !s.policy.Can(p, access.Manage, a) {
+		return domain.ErrForbidden
+	}
+	if deleted {
+		now := time.Now()
+		a.DeletedAt = &now
+	} else {
+		a.DeletedAt = nil
+	}
+	if err := s.store.UpdateArtifact(ctx, a); err != nil {
+		return err
+	}
+	action := "artifact.restore_from_trash"
+	if deleted {
+		action = "artifact.trash"
+	}
+	s.audit.Record(ctx, p.User, action, "artifact", a.ID, map[string]string{"slug": a.Slug})
+	return nil
+}
+
+// Purge permanently deletes a trashed artifact and its data. Unreferenced blobs
+// are reclaimed later by the blob collector.
+func (s *Artifacts) Purge(ctx context.Context, p access.Principal, ref string) error {
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if !s.policy.Can(p, access.Manage, a) {
+		return domain.ErrForbidden
+	}
+	if a.DeletedAt == nil {
+		return domain.NewError(domain.ErrInvalid, "move the artifact to the trash before deleting it permanently")
+	}
+	return s.purge(ctx, p.User, a)
+}
+
+func (s *Artifacts) purge(ctx context.Context, actor *domain.User, a *domain.Artifact) error {
+	if s.data != nil {
+		if err := s.data.Delete(ctx, a.ID); err != nil {
+			return err
+		}
+	}
+	if err := s.store.DeleteArtifact(ctx, a.ID); err != nil {
+		return err
+	}
+	s.audit.Record(ctx, actor, "artifact.purge", "artifact", a.ID, map[string]string{"slug": a.Slug})
+	return nil
+}
+
+// PurgeTrash permanently removes artifacts trashed before cutoff.
+func (s *Artifacts) PurgeTrash(ctx context.Context, cutoff time.Time) error {
+	list, err := s.store.ListArtifacts(ctx, store.ArtifactFilter{OnlyDeleted: true, DeletedBefore: &cutoff})
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for i := range list {
+		errs = append(errs, s.purge(ctx, nil, &list[i]))
+	}
+	return errors.Join(errs...)
+}

@@ -26,6 +26,7 @@ type Deps struct {
 	Accounts  *service.Accounts
 	Audit     *service.Auditor
 	Setup     *service.Setup
+	Artifacts *service.Artifacts
 }
 
 type API struct{ Deps }
@@ -38,7 +39,7 @@ type route struct {
 }
 
 func (a *API) Register(mux *http.ServeMux) {
-	for _, r := range a.routes() {
+	for _, r := range append(a.routes(), a.artifactRoutes()...) {
 		mux.HandleFunc(r.pattern, r.handler)
 	}
 }

@@ -4,6 +4,8 @@ import { Layout } from './components/Layout'
 import { Spinner } from './components/ui'
 import { SessionProvider, useSession } from './context/session'
 import { AdminPage } from './pages/AdminPage'
+import { ArtifactPage } from './pages/ArtifactPage'
+import { ArtifactsPage } from './pages/ArtifactsPage'
 import { LoginPage } from './pages/LoginPage'
 import { SetupPage } from './pages/SetupPage'
 
@@ -29,7 +31,8 @@ export default function App() {
               </RequireUser>
             }
           >
-            <Route path="/" element={<p className="text-sm text-zinc-500">Artifacts will appear here.</p>} />
+            <Route path="/" element={<ArtifactsPage />} />
+            <Route path="/a/:slug" element={<ArtifactPage />} />
             <Route path="/admin/*" element={<AdminPage />} />
           </Route>
         </Routes>

@@ -8,3 +8,5 @@ web/dist/*
 *.db-shm
 .env
 coverage.out
+jsruntime/dist/*
+!jsruntime/dist/.gitkeep

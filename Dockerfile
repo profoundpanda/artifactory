@@ -5,6 +5,13 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
+FROM node:22-alpine AS jsruntime
+WORKDIR /src/jsruntime
+COPY jsruntime/package.json jsruntime/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY jsruntime/ ./
+RUN npm run build
+
 FROM golang:1.26-alpine AS build
 ARG VERSION=dev
 WORKDIR /src
@@ -12,6 +19,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
+COPY --from=jsruntime /src/jsruntime/dist ./jsruntime/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/profoundpanda/postview-oss/internal/version.Version=${VERSION}" -o /out/postview ./cmd/postview
 
 FROM alpine:3.22
