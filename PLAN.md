@@ -1,6 +1,6 @@
 # Open-source self-hosted artifact server: spec & build plan
 
-Status: **Plan of record.** Code is copied over selectively from the original Postview V1 codebase (a private hosted design-preview product); see §12. The working name in this doc is `postview`.
+Status: **Plan of record.** The working name in this doc is `postview`.
 
 ---
 
@@ -143,7 +143,7 @@ Every content-origin page can load the data SDK (§7). The `react`, `html` and `
 - **Restore:** restoring version *k* creates a new version whose manifest copies *k*.
 - **App data is never versioned or reset by a publish.**
 
-### 6.2 Protocol (kept from V1)
+### 6.2 Protocol (kept)
 
 `negotiate` (hash diff) → `upload` (missing blobs only) → `commit` (manifest, mode, message). Single text files skip negotiation: the MCP tool sends content inline and the server runs all three steps.
 
@@ -320,9 +320,9 @@ v1 impls:    google        · sqlite      · fs         · site/html/react/md/sl
 
 ### 10.1 Security notes
 
-- **Origin isolation:** each artifact has its own origin. Sessions are host-only `__Host-` cookies set through the one-time-token handoff from V1, so artifact JavaScript can never reach the dashboard or another artifact.
+- **Origin isolation:** each artifact has its own origin. Sessions are host-only `__Host-` cookies set through the one-time-token handoff, so artifact JavaScript can never reach the dashboard or another artifact.
 - **Data endpoint checks:** data endpoints require JSON content-type, a custom header, and a matching `Origin`.
-- **Passwords:** PBKDF2 hashing with attempt limiting (from V1).
+- **Passwords:** PBKDF2 hashing with attempt limiting .
 - **No server-side fetches** of user-supplied URLs. Upload size caps.
 - **Security headers:** content responses carry `X-Content-Type-Options` and `Referrer-Policy`. A permissive CSP by default, since artifacts load CDNs, and admin-tightenable.
 
@@ -345,7 +345,7 @@ internal/
   appdata/               change-log engine, sync endpoints, limits
   mcp/                   tools, instructions
   backup/  dir/ s3/ azblob/
-  bundler/               hashing (from V1)
+  bundler/               hashing 
 web/                     dashboard + admin + connect pages (React, embedded via go:embed)
 sdk/                     @postview/sdk: sdk.js bundle + React hooks + window.storage shim
 runtime/                 vendored libraries for the react kind
@@ -358,27 +358,7 @@ DEPLOY.md  AGENTS.md  CLAUDE.md  README.md  LICENSE
 
 ---
 
-## 12. What to copy from Postview V1
-
-| Take | From | Becomes |
-|---|---|---|
-| File hashing, build runner | `cli/internal/bundler` | `internal/bundler` |
-| Credentials file, update check, npm per-platform packaging | `cli/internal/credentials`, `cli/internal/update`, `packages/cli-npm` | CLI support code, `packaging/npm` |
-| Browser device-flow login | `cli/cmd/login.go`, `/_api/cli-auth/*` in the worker, `app/src/pages/ConnectCliPage.tsx` | CLI login against the new OAuth server |
-| Negotiate/commit protocol | `cli/cmd/push.go`, `handleNegotiate` / `handleCommit` | `service.Publish` (port TS to Go) |
-| Cross-origin session handoff | `handleAuthorize`, `handleSessionLanding`, `signToken` / `verifyToken`, cookie naming | `internal/auth` handoff |
-| Password gate | `hashPassword` / `verifyPassword`, attempt limiting, `passwordPrompt()` | `public_password` support |
-| Preview tokens for thumbnails | `signPreviewToken` / `verifyPreviewToken` | Dashboard thumbnails |
-| Serving rules | `handleServeFile` (cache headers, `<base>` rewrite, SPA index), `worker/src/mime.ts` | Content server |
-| Invites, API keys | `handle*Invitation`, `handle*ApiKey`, migration 0009 | People and keys |
-| Dashboard UI | `DashboardPage.tsx` grid and cards, `JoinPage.tsx`, login layout, Tailwind setup | `web/` (Supabase replaced by an API client) |
-| Schema ideas | migrations 0003, 0009, 0011, 0014 | New embedded SQLite migrations |
-
-**Not carried over:** the overlay, the Vite plugin, `postview dev`, comments, hooks, `configure-skill` as it stands, Supabase, the Worker runtime, the landing and onboarding funnel, and the SaaS admin.
-
----
-
-## 13. Milestones
+## 12. Milestones
 
 Each milestone ends with a demo and its acceptance criteria green in CI.
 
@@ -395,7 +375,7 @@ Each milestone ends with a demo and its acceptance criteria green in CI.
 
 **Ordering:** M0–M2 are sequential. M3 and M4 can run in parallel after M2. M5 and M6 can run in parallel after M3.
 
-### 13.1 Test strategy
+### 12.1 Test strategy
 
 - **Unit tests:** access matrix, merge and permission rules, kind detection, publish modes.
 - **Integration tests** against a real server on a temp data dir: publish → serve, OTT handoff, sync protocol, backup/restore.
@@ -404,7 +384,7 @@ Each milestone ends with a demo and its acceptance criteria green in CI.
 
 ---
 
-## 14. Open questions
+## 13. Open questions
 
 1. **Name:** keep `postview`, or rename before the first public release? (License is settled: Apache-2.0.)
 2. **Internal-only instances** (no public ingress): out of scope for v1. When added, they'd use a local stdio MCP shipped as a `.mcpb` for Claude Desktop and a config snippet for Codex. ChatGPT would likely still need public reachability.

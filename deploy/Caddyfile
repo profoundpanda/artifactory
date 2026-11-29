@@ -1,0 +1,21 @@
+{
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://postview:8081/tls-check
+	}
+}
+
+{$POSTVIEW_BASE_HOST} {
+	reverse_proxy postview:8080 {
+		flush_interval -1
+	}
+}
+
+*.{$POSTVIEW_CONTENT_DOMAIN} {
+	tls {
+		on_demand
+	}
+	reverse_proxy postview:8080 {
+		flush_interval -1
+	}
+}

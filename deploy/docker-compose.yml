@@ -1,0 +1,24 @@
+services:
+  postview:
+    image: ghcr.io/profoundpanda/postview:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    stop_grace_period: 30s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - postview
+
+volumes:
+  caddy_data:
