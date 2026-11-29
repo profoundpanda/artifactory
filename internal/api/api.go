@@ -34,6 +34,8 @@ type Deps struct {
 	OAuth     *oauth.Server
 	Activity  *service.Activity
 	Data      *service.Data
+	Admin     *service.Admin
+	Backups   *service.Backups
 }
 
 type API struct{ Deps }
@@ -48,6 +50,7 @@ type route struct {
 func (a *API) Register(mux *http.ServeMux) {
 	routes := append(a.routes(), a.artifactRoutes()...)
 	routes = append(routes, a.dataRoutes()...)
+	routes = append(routes, a.adminRoutes()...)
 	for _, r := range append(routes, a.agentRoutes()...) {
 		mux.HandleFunc(r.pattern, r.handler)
 	}

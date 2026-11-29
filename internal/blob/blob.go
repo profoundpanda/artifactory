@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"time"
 )
 
 var (
@@ -24,4 +25,6 @@ type Store interface {
 	Exists(ctx context.Context, hash string) (bool, error)
 	Delete(ctx context.Context, hash string) error
 	Walk(ctx context.Context, fn func(hash string) error) error
+	// ModTime reports when a blob was stored, so collection can skip fresh uploads.
+	ModTime(ctx context.Context, hash string) (time.Time, error)
 }

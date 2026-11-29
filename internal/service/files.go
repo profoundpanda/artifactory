@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/profoundpanda/postview-oss/internal/access"
 	"github.com/profoundpanda/postview-oss/internal/artifact"
@@ -176,4 +177,29 @@ func (s *Artifacts) StoreBytes(ctx context.Context, p access.Principal, path str
 		return artifact.File{}, err
 	}
 	return artifact.File{Path: path, Hash: hash, Size: int64(len(data))}, nil
+}
+
+// CollectGarbage deletes blobs no artifact references any more. Blobs younger
+// than grace are kept because they may belong to a publish in progress.
+func (s *Artifacts) CollectGarbage(ctx context.Context, grace time.Duration) (int, error) {
+	var stale []string
+	err := s.blobs.Walk(ctx, func(hash string) error {
+		used, err := s.store.BlobReferenced(ctx, hash)
+		if err != nil || used {
+			return err
+		}
+		if mod, err := s.blobs.ModTime(ctx, hash); err == nil && time.Since(mod) > grace {
+			stale = append(stale, hash)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, h := range stale {
+		if err := s.blobs.Delete(ctx, h); err != nil {
+			return 0, err
+		}
+	}
+	return len(stale), nil
 }

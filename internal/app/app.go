@@ -18,11 +18,13 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/auth"
 	"github.com/profoundpanda/postview-oss/internal/auth/devlogin"
 	"github.com/profoundpanda/postview-oss/internal/auth/google"
+	"github.com/profoundpanda/postview-oss/internal/backup"
 	"github.com/profoundpanda/postview-oss/internal/blob"
 	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
 	"github.com/profoundpanda/postview-oss/internal/config"
 	"github.com/profoundpanda/postview-oss/internal/content"
 	"github.com/profoundpanda/postview-oss/internal/datahttp"
+	"github.com/profoundpanda/postview-oss/internal/diskguard"
 	"github.com/profoundpanda/postview-oss/internal/lock"
 	"github.com/profoundpanda/postview-oss/internal/mcpserver"
 	"github.com/profoundpanda/postview-oss/internal/oauth"
@@ -31,6 +33,7 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/settings"
 	"github.com/profoundpanda/postview-oss/internal/store"
 	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview-oss/internal/version"
 	"github.com/profoundpanda/postview-oss/jsruntime"
 	"github.com/profoundpanda/postview-oss/sdk"
 	"github.com/profoundpanda/postview-oss/skill"
@@ -47,6 +50,8 @@ type App struct {
 	artifacts *service.Artifacts
 	uploads   *service.Uploads
 	data      *service.Data
+	backups   *service.Backups
+	disk      *diskguard.Guard
 	writes    limiterCache
 	handler   http.Handler
 	jobs      []job
@@ -101,14 +106,17 @@ func (a *App) init(ctx context.Context) error {
 	}
 	audit := service.NewAuditor(st)
 	a.accounts = service.NewAccounts(st, a.settings, audit)
+	a.disk = diskguard.New(a.cfg.DataDir)
+	conv := converter(a.cfg)
 	a.artifacts = service.NewArtifacts(service.ArtifactsDeps{
 		Store:      st,
 		Blobs:      a.blobs,
-		Kinds:      kinds(a.cfg),
+		Kinds:      kinds(conv),
 		Policy:     access.DefaultPolicy(),
 		Settings:   a.settings,
 		Audit:      audit,
 		ContentURL: a.cfg.ContentOrigin,
+		Guard:      a.disk,
 	})
 	engine, err := appdata.NewEngine(filepath.Join(a.cfg.DataDir, "apps"), a.dataLimits)
 	if err != nil {
@@ -117,6 +125,13 @@ func (a *App) init(ctx context.Context) error {
 	a.closers = append(a.closers, engine.Close)
 	a.data = service.NewData(engine, a.artifacts, st)
 	a.artifacts.SetData(a.data)
+
+	a.backups = service.NewBackups(a.settings, st, backup.Sources{
+		Meta: st, Apps: engine, Blobs: a.blobs, TempDir: filepath.Join(a.cfg.DataDir, "tmp"), Version: version.Version,
+	}, audit)
+	admin := service.NewAdmin(st, a.settings, a.artifacts, a.data, a.backups, a.disk, audit, service.Features{
+		Version: version.Version, DevLogin: a.cfg.DevLogin, DeckPreviews: conv != nil, DataDir: a.cfg.DataDir,
+	})
 
 	keys := service.NewKeys(st, audit)
 	bearer := auth.NewBearer(st)
@@ -164,6 +179,8 @@ func (a *App) init(ctx context.Context) error {
 		OAuth:     oauthServer,
 		Activity:  activity,
 		Data:      a.data,
+		Admin:     admin,
+		Backups:   a.backups,
 	}).Register(mux)
 	oauthServer.Routes(mux, sessions.User, "/oauth/consent")
 	mux.Handle("/mcp", mcp.Handler())
@@ -182,6 +199,8 @@ func (a *App) init(ctx context.Context) error {
 		job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials},
 		job{name: "empty-trash", interval: 6 * time.Hour, run: a.emptyTrash},
 		job{name: "sweep-uploads", interval: 15 * time.Minute, run: a.uploads.Sweep},
+		job{name: "scheduled-backup", interval: 10 * time.Minute, run: a.backups.RunIfDue},
+		job{name: "collect-files", interval: 24 * time.Hour, run: a.collectGarbage},
 		job{name: "close-idle-app-data", interval: time.Minute, run: func(ctx context.Context) error { return engine.CloseIdle(ctx, 10*time.Minute) }},
 	)
 	return a.announceSetup(ctx)
@@ -222,6 +241,14 @@ func (a *App) emptyTrash(ctx context.Context) error {
 		a.artifacts.PurgeTrash(ctx, now.Add(-trashRetention)),
 		a.store.DeleteRevisionsBefore(ctx, now.Add(-revisionRetention)),
 	)
+}
+
+func (a *App) collectGarbage(ctx context.Context) error {
+	n, err := a.artifacts.CollectGarbage(ctx, 24*time.Hour)
+	if n > 0 {
+		slog.Info("deleted unused files", "count", n)
+	}
+	return err
 }
 
 func (a *App) ready(ctx context.Context) error {

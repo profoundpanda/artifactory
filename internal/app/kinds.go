@@ -10,7 +10,7 @@ import (
 )
 
 // kinds lists artifact kinds in detection priority order.
-func kinds(cfg *config.Config) *artifact.Registry {
+func kinds(conv artifact.Converter) *artifact.Registry {
 	return artifact.NewRegistry(
 		artifact.Site{},
 		artifact.HTML{},
@@ -18,7 +18,7 @@ func kinds(cfg *config.Config) *artifact.Registry {
 		artifact.Markdown{},
 		artifact.PDF{},
 		artifact.Sheet{},
-		artifact.Slides{Converter: converter(cfg)},
+		artifact.Slides{Converter: conv},
 		artifact.Image{},
 	)
 }
@@ -31,6 +31,7 @@ func converter(cfg *config.Config) artifact.Converter {
 		slog.Info("deck previews enabled", "converter", "libreoffice")
 		return lo
 	}
+	slog.Info("deck previews disabled: LibreOffice not found")
 	return nil
 }
 

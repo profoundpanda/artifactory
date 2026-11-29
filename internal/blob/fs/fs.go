@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"time"
+
 	"github.com/profoundpanda/postview-oss/internal/blob"
 )
 
@@ -117,4 +119,18 @@ func (s *Store) Walk(ctx context.Context, fn func(hash string) error) error {
 		}
 		return nil
 	})
+}
+
+func (s *Store) ModTime(_ context.Context, hash string) (time.Time, error) {
+	if !blob.ValidHash(hash) {
+		return time.Time{}, blob.ErrNotFound
+	}
+	info, err := os.Stat(s.path(hash))
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, blob.ErrNotFound
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }

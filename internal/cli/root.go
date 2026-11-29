@@ -19,7 +19,7 @@ func Execute() {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(serveCmd(), loginCmd(), logoutCmd(), whoamiCmd(), publishCmd(), listCmd())
+	root.AddCommand(serveCmd(), backupCmd(), restoreCmd(), loginCmd(), logoutCmd(), whoamiCmd(), publishCmd(), listCmd())
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
