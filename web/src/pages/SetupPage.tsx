@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { CheckCircle2, CircleAlert, Copy } from 'lucide-react'
+import { CenteredPage } from '../components/Layout'
+import { Button, Card, ErrorBanner, Field, Input, LinkButton, Spinner } from '../components/ui'
+import { api } from '../lib/api'
+import type { SetupStatus } from '../lib/types'
+import { useSession } from '../context/session'
+
+export function SetupPage() {
+  const [params] = useSearchParams()
+  const token = params.get('token') ?? ''
+  const { session } = useSession()
+  const [status, setStatus] = useState<SetupStatus | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [clientId, setClientId] = useState('')
+  const [clientSecret, setClientSecret] = useState('')
+  const [domains, setDomains] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    api
+      .get<SetupStatus>(`/_api/setup?token=${encodeURIComponent(token)}`)
+      .then((s) => {
+        setStatus(s)
+        setDomains((s.allowedDomains ?? []).join(', '))
+      })
+      .catch(setError)
+  }, [token])
+
+  if (session && !session.setupNeeded) return <Navigate to="/" replace />
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      const s = await api.post<SetupStatus>('/_api/setup', {
+        token,
+        googleClientId: clientId,
+        googleClientSecret: clientSecret,
+        allowedDomains: domains.split(/[,\s]+/).filter(Boolean),
+      })
+      setStatus(s)
+      setClientSecret('')
+    } catch (e) {
+      setError(e)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const blocked = status?.checks.some((c) => c.blocker && !c.ok)
+
+  return (
+    <CenteredPage>
+      <Card className="space-y-6 p-6">
+        <div>
+          <h1 className="text-lg font-semibold">Set up Postview</h1>
+          <p className="mt-1 text-sm text-zinc-500">A few checks, then sign in to become the administrator.</p>
+        </div>
+        <ErrorBanner error={error} />
+        {!status && !error && <Spinner />}
+        {status && (
+          <>
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold">1. Environment</h2>
+              <ul className="space-y-2">
+                {status.checks.map((c) => (
+                  <li key={c.id} className="flex gap-2 text-sm">
+                    {c.ok ? <CheckCircle2 size={18} className="shrink-0 text-accent" /> : <CircleAlert size={18} className={`shrink-0 ${c.blocker ? 'text-red-600' : 'text-amber-500'}`} />}
+                    <div className="min-w-0">
+                      <div>{c.label}</div>
+                      {c.detail && <div className="break-all text-xs text-zinc-500">{c.detail}</div>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-zinc-500">Address checks are advisory: some networks can't reach their own public address from inside.</p>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">2. Google sign-in</h2>
+              {status.googleFromEnv ? (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">Configured through environment variables.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    In Google Cloud Console → APIs &amp; Services → Credentials, create an OAuth client ID of type <em>Web application</em> with this authorised redirect URI:
+                  </p>
+                  <CopyLine value={status.redirectUri} />
+                  <Field label="Client ID" htmlFor="client-id">
+                    <Input id="client-id" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder={status.googleReady ? 'Saved; enter a new value to replace it' : ''} />
+                  </Field>
+                  <Field label="Client secret" htmlFor="client-secret">
+                    <Input id="client-secret" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
+                  </Field>
+                </>
+              )}
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">3. Who can sign in</h2>
+              <Field label="Email domains that can join without an invite" hint="Comma-separated, for example acme.com. Leave empty to admit invited people only." htmlFor="domains">
+                <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
+              </Field>
+              <Button variant="secondary" onClick={save} disabled={saving}>
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold">4. Become the administrator</h2>
+              {blocked && <p className="text-sm text-red-700">Fix the items marked in red first.</p>}
+              <div className="space-y-2">
+                {session?.providers.map((p) => (
+                  <LinkButton key={p.id} href={`${p.startUrl}?setup=${encodeURIComponent(token)}&next=/admin`} variant={p.id === 'google' ? 'primary' : 'secondary'} className="w-full">
+                    Sign in with {p.name}
+                  </LinkButton>
+                ))}
+                {!session?.providers.length && <p className="text-sm text-zinc-500">Save your Google credentials to continue.</p>}
+              </div>
+            </section>
+          </>
+        )}
+      </Card>
+    </CenteredPage>
+  )
+}
+
+export function CopyLine({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+      <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
+      <button
+        className="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+        aria-label="Copy"
+        onClick={() => {
+          navigator.clipboard.writeText(value).then(() => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          })
+        }}
+      >
+        {copied ? <CheckCircle2 size={16} className="text-accent" /> : <Copy size={16} />}
+      </button>
+    </div>
+  )
+}

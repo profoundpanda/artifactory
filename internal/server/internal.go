@@ -8,6 +8,7 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/config"
 )
 
+// SlugExists reports whether a certificate should be issued for an artifact host.
 type SlugExists func(ctx context.Context, slug string) bool
 
 // Internal serves endpoints for the reverse proxy only. It must listen on a port

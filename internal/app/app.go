@@ -1,5 +1,5 @@
 // Package app is the composition root: it builds every component from config and
-// runs the HTTP server.
+// runs the HTTP servers and background jobs.
 package app
 
 import (
@@ -12,24 +12,38 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/profoundpanda/postview-oss/internal/api"
+	"github.com/profoundpanda/postview-oss/internal/auth"
+	"github.com/profoundpanda/postview-oss/internal/auth/devlogin"
+	"github.com/profoundpanda/postview-oss/internal/auth/google"
 	"github.com/profoundpanda/postview-oss/internal/blob"
 	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
 	"github.com/profoundpanda/postview-oss/internal/config"
 	"github.com/profoundpanda/postview-oss/internal/lock"
 	"github.com/profoundpanda/postview-oss/internal/server"
+	"github.com/profoundpanda/postview-oss/internal/service"
+	"github.com/profoundpanda/postview-oss/internal/settings"
 	"github.com/profoundpanda/postview-oss/internal/store"
 	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
 	"github.com/profoundpanda/postview-oss/web"
 )
 
 type App struct {
-	cfg     *config.Config
-	lock    *lock.Lock
-	store   store.Store
-	blobs   blob.Store
-	secret  []byte
-	handler http.Handler
-	closers []func() error
+	cfg      *config.Config
+	lock     *lock.Lock
+	store    store.Store
+	blobs    blob.Store
+	settings *settings.Service
+	accounts *service.Accounts
+	handler  http.Handler
+	jobs     []job
+	closers  []func() error
+}
+
+type job struct {
+	name     string
+	interval time.Duration
+	run      func(ctx context.Context) error
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -49,8 +63,8 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 }
 
 func (a *App) init(ctx context.Context) error {
-	var err error
-	if a.secret, err = loadSecret(a.cfg.Secret, a.cfg.DataDir); err != nil {
+	secret, err := loadSecret(a.cfg.Secret, a.cfg.DataDir)
+	if err != nil {
 		return err
 	}
 	st, err := sqlite.Open(ctx, filepath.Join(a.cfg.DataDir, "meta.db"))
@@ -62,8 +76,65 @@ func (a *App) init(ctx context.Context) error {
 	if a.blobs, err = blobfs.New(filepath.Join(a.cfg.DataDir, "blobs")); err != nil {
 		return err
 	}
-	a.handler = server.New(a.cfg, server.SPA(web.Dist()), nil, a.ready)
+
+	a.settings = settings.NewService(st, settings.Overrides{Google: settings.Google{ClientID: a.cfg.GoogleClientID, ClientSecret: a.cfg.GoogleClientSecret}})
+	signer := auth.NewSigner(secret)
+	cookies := auth.Cookies{Secure: a.cfg.Secure()}
+	sessions := auth.NewSessions(st, cookies, a.sessionTTL)
+	handoff := auth.NewHandoff(signer, auth.NewNonces(), cookies)
+	providers := []auth.Provider{google.New(a.settings)}
+	if a.cfg.DevLogin {
+		providers = append(providers, devlogin.New(a.cfg.URL("/auth/dev/login")))
+	}
+	audit := service.NewAuditor(st)
+	a.accounts = service.NewAccounts(st, a.settings, audit)
+
+	mux := http.NewServeMux()
+	api.New(api.Deps{
+		Config:    a.cfg,
+		Settings:  a.settings,
+		Signer:    signer,
+		Cookies:   cookies,
+		Sessions:  sessions,
+		Handoff:   handoff,
+		Providers: auth.NewRegistry(providers...),
+		Authn:     sessions,
+		Accounts:  a.accounts,
+		Audit:     audit,
+		Setup:     service.NewSetup(a.cfg, a.accounts, a.settings),
+	}).Register(mux)
+	if a.cfg.DevLogin {
+		mux.HandleFunc("GET /auth/dev/login", devlogin.LoginForm(a.cfg.URL("/auth/dev/callback")))
+	}
+	mux.Handle("/", server.SPA(web.Dist()))
+
+	a.handler = server.New(a.cfg, mux, nil, a.ready)
+	a.jobs = append(a.jobs, job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials})
+	return a.announceSetup(ctx)
+}
+
+func (a *App) sessionTTL(ctx context.Context) time.Duration {
+	s, err := a.settings.Get(ctx)
+	if err != nil || s.SessionDays <= 0 {
+		return 30 * 24 * time.Hour
+	}
+	return time.Duration(s.SessionDays) * 24 * time.Hour
+}
+
+func (a *App) announceSetup(ctx context.Context) error {
+	token, err := a.accounts.IssueSetupToken(ctx)
+	if err != nil || token == "" {
+		return err
+	}
+	link := a.cfg.URL("/setup?token=" + token)
+	slog.Warn("instance is not set up yet; open the setup link to finish", "setup_url", link)
+	fmt.Fprintf(os.Stderr, "\n  Finish setting up Postview: %s\n\n", link)
 	return nil
+}
+
+func (a *App) expireCredentials(ctx context.Context) error {
+	now := time.Now()
+	return errors.Join(a.store.DeleteExpiredSessions(ctx, now), a.store.DeleteExpiredOAuth(ctx, now))
 }
 
 func (a *App) ready(ctx context.Context) error {
@@ -72,6 +143,9 @@ func (a *App) ready(ctx context.Context) error {
 }
 
 func (a *App) slugExists(ctx context.Context, slug string) bool {
+	if slug == service.ProbeSlug {
+		return true
+	}
 	art, err := a.store.GetArtifactBySlug(ctx, slug)
 	return err == nil && art.DeletedAt == nil
 }
@@ -95,6 +169,9 @@ func (a *App) Run(ctx context.Context) error {
 		slog.Info("postview listening", "addr", a.cfg.ListenAddr, "url", a.cfg.BaseURL.String(), "content_domain", a.cfg.ContentDomain)
 		errc <- srv.ListenAndServe()
 	}()
+	for _, j := range a.jobs {
+		go runJob(ctx, j)
+	}
 	select {
 	case err := <-errc:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -109,6 +186,21 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func runJob(ctx context.Context, j job) {
+	t := time.NewTicker(j.interval)
+	defer t.Stop()
+	for {
+		if err := j.run(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("background job failed", "job", j.name, "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 func (a *App) Close() error {
