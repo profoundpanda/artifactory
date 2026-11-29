@@ -18,6 +18,8 @@ type Config struct {
 	InternalListenAddr string
 	Secret             string
 	DevLogin           bool
+	// OfficeConverter is the LibreOffice binary used for deck previews; "off" disables them.
+	OfficeConverter string
 
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -81,6 +83,7 @@ func Load(getenv Getenv) (*Config, error) {
 		InternalListenAddr: get("INTERNAL_LISTEN", ""),
 		Secret:             get("SECRET", ""),
 		DevLogin:           devLogin,
+		OfficeConverter:    get("OFFICE_CONVERTER", ""),
 		GoogleClientID:     get("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: get("GOOGLE_CLIENT_SECRET", ""),
 	}

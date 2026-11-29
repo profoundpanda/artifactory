@@ -2,7 +2,7 @@
 // modules. One build with code splitting guarantees a single React instance.
 import { build } from 'esbuild'
 import { createRequire } from 'node:module'
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const require = createRequire(import.meta.url)
@@ -59,6 +59,9 @@ await build({
 })
 
 copyFileSync(require.resolve('@tailwindcss/browser'), join(out, 'tailwind.js'))
+mkdirSync(join(out, 'pdfjs'))
+for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copyFileSync(require.resolve(`pdfjs-dist/build/${f}`), join(out, 'pdfjs', f))
+cpSync('viewers', join(out, 'viewers'), { recursive: true })
 
 const imports = {}
 for (const [spec, name] of Object.entries({ ...commonjs, ...esm })) imports[spec] = `/_pv/runtime/${name}.js`

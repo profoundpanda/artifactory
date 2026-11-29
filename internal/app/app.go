@@ -104,7 +104,7 @@ func (a *App) init(ctx context.Context) error {
 	a.artifacts = service.NewArtifacts(service.ArtifactsDeps{
 		Store:      st,
 		Blobs:      a.blobs,
-		Kinds:      kinds(),
+		Kinds:      kinds(a.cfg),
 		Policy:     access.DefaultPolicy(),
 		Settings:   a.settings,
 		Audit:      audit,

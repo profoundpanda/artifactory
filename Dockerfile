@@ -23,7 +23,12 @@ COPY --from=jsruntime /src/jsruntime/dist ./jsruntime/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/profoundpanda/postview-oss/internal/version.Version=${VERSION}" -o /out/postview ./cmd/postview
 
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 postview && mkdir /data && chown postview /data
+# Build with --build-arg WITH_OFFICE=true to preview .pptx decks in the browser
+# (adds LibreOffice, roughly 500 MB).
+ARG WITH_OFFICE=false
+RUN apk add --no-cache ca-certificates tzdata \
+ && if [ "$WITH_OFFICE" = "true" ]; then apk add --no-cache libreoffice font-noto ttf-dejavu; fi \
+ && adduser -D -u 10001 postview && mkdir /data && chown postview /data
 COPY --from=build /out/postview /usr/local/bin/postview
 USER postview
 ENV POSTVIEW_DATA_DIR=/data POSTVIEW_LISTEN=:8080 POSTVIEW_INTERNAL_LISTEN=:8081

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xuri/excelize/v2"
+
 	"github.com/profoundpanda/postview-oss/internal/domain"
 )
 
@@ -35,7 +37,7 @@ func input(files map[string]string) Input {
 }
 
 func registry() *Registry {
-	return NewRegistry(Site{}, HTML{}, React{ImportMap: map[string]string{"react": "/r.js", "react-dom/client": "/rdc.js", "lucide-react": "/l.js"}}, Markdown{}, Image{})
+	return NewRegistry(Site{}, HTML{}, React{ImportMap: map[string]string{"react": "/r.js", "react-dom/client": "/rdc.js", "lucide-react": "/l.js"}}, Markdown{}, PDF{}, Sheet{}, Slides{}, Image{})
 }
 
 func TestDetect(t *testing.T) {
@@ -45,6 +47,9 @@ func TestDetect(t *testing.T) {
 		"react":    {"Tracker.jsx": "export default () => null"},
 		"markdown": {"notes.md": "# hi"},
 		"image":    {"logo.png": "png"},
+		"pdf":      {"report.pdf": "%PDF"},
+		"sheet":    {"budget.xlsx": "x"},
+		"slides":   {"deck.pptx": "x"},
 	}
 	for want, files := range cases {
 		k, err := registry().Resolve(input(files).Files, "")
@@ -107,5 +112,51 @@ func TestConfigExtraction(t *testing.T) {
 	bad := input(map[string]string{"page.html": "<p>", "postview.json": "[1]"})
 	if _, err := (HTML{}).Build(context.Background(), bad); err == nil {
 		t.Fatal("non-object config must fail")
+	}
+}
+
+func TestSheetBuildFromCSVAndXLSX(t *testing.T) {
+	out, err := Sheet{}.Build(context.Background(), input(map[string]string{"budget.csv": "\xef\xbb\xbfItem,Cost\nVenue,\"1,200\"\n"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(out.Generated["sheets.json"]); !strings.Contains(got, `["Venue","1,200"]`) {
+		t.Fatalf("csv rows: %s", got)
+	}
+
+	wb := excelize.NewFile()
+	wb.SetCellValue("Sheet1", "A1", "Region")
+	wb.SetCellValue("Sheet1", "B1", 42)
+	wb.NewSheet("Hidden")
+	wb.SetSheetVisible("Hidden", false)
+	buf, _ := wb.WriteToBuffer()
+	out, err = Sheet{}.Build(context.Background(), input(map[string]string{"q3.xlsx": buf.String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(out.Generated["sheets.json"])
+	if !strings.Contains(got, `["Region","42"]`) || strings.Contains(got, "Hidden") {
+		t.Fatalf("xlsx: %s", got)
+	}
+	if !strings.Contains(string(out.Generated["index.html"]), `data-download="q3.xlsx"`) {
+		t.Fatal("viewer page should link the original for download")
+	}
+}
+
+type fakeConverter struct{ err error }
+
+func (f fakeConverter) ToPDF(context.Context, string, []byte) ([]byte, error) {
+	return []byte("%PDF"), f.err
+}
+
+func TestSlidesWithAndWithoutConverter(t *testing.T) {
+	in := input(map[string]string{"Pitch.pptx": "not really a zip"})
+	out, err := Slides{Converter: fakeConverter{}}.Build(context.Background(), in)
+	if err != nil || out.Generated["slides.pdf"] == nil || !strings.Contains(string(out.Generated["index.html"]), `data-mode="slides"`) {
+		t.Fatalf("converted deck: %v", err)
+	}
+	out, err = Slides{}.Build(context.Background(), in)
+	if err != nil || !strings.Contains(string(out.Generated["index.html"]), "Download Pitch.pptx") {
+		t.Fatalf("download fallback: %v", err)
 	}
 }
