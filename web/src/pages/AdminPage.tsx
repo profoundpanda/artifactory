@@ -3,9 +3,13 @@ import { PageHeader } from '../components/ui'
 import { useSession } from '../context/session'
 import { PeopleTab } from './admin/PeopleTab'
 import { AuditTab } from './admin/AuditTab'
+import { AppsTab } from './admin/AppsTab'
+import { KeysTab } from './admin/KeysTab'
 
 const tabs = [
   { path: 'people', label: 'People', element: <PeopleTab /> },
+  { path: 'apps', label: 'Connected apps', element: <AppsTab /> },
+  { path: 'keys', label: 'API keys', element: <KeysTab /> },
   { path: 'audit', label: 'Audit log', element: <AuditTab /> },
 ]
 

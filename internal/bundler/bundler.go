@@ -1,9 +1,12 @@
+// Package bundler collects local files for publishing: it optionally runs a
+// build command and hashes every file in a directory.
 package bundler
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,65 +14,73 @@ import (
 )
 
 type FileEntry struct {
-	RelPath string // path relative to outputDir, with forward slashes
-	AbsPath string // absolute path for reading
-	Hash    string // sha256 hex
+	RelPath string
+	AbsPath string
+	Hash    string
 	Size    int64
 }
 
-func RunBuild(buildCommand, cwd string) error {
-	parts := strings.Fields(buildCommand)
-	cmd := exec.Command(parts[0], parts[1:]...)
-	cmd.Dir = cwd
+func RunBuild(command, dir string) error {
+	cmd := exec.Command("sh", "-c", command)
+	cmd.Dir = dir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
 
-// HashDirectory walks outputDir, computes sha256 for every file,
-// and returns a slice of FileEntry ordered by relative path.
-func HashDirectory(outputDir string) ([]FileEntry, error) {
-	var entries []FileEntry
-
-	err := filepath.Walk(outputDir, func(path string, info os.FileInfo, err error) error {
+// Collect hashes a single file, or every file under a directory except hidden
+// files and node_modules. Paths are relative to the directory, with forward slashes.
+func Collect(root string) ([]FileEntry, error) {
+	info, err := os.Stat(root)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		e, err := entry(root, filepath.Base(root))
+		if err != nil {
+			return nil, err
+		}
+		return []FileEntry{e}, nil
+	}
+	var out []FileEntry
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() {
+		name := d.Name()
+		if path != root && (strings.HasPrefix(name, ".") || name == "node_modules") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
-
-		rel, err := filepath.Rel(outputDir, path)
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
-
-		hash, err := hashFile(path)
+		e, err := entry(path, filepath.ToSlash(rel))
 		if err != nil {
 			return err
 		}
-
-		entries = append(entries, FileEntry{
-			RelPath: filepath.ToSlash(rel),
-			AbsPath: path,
-			Hash:    hash,
-			Size:    info.Size(),
-		})
+		out = append(out, e)
 		return nil
 	})
-	return entries, err
+	return out, err
 }
 
-func hashFile(path string) (string, error) {
+func entry(path, rel string) (FileEntry, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return FileEntry{}, err
 	}
 	defer f.Close()
-
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
+	n, err := io.Copy(h, f)
+	if err != nil {
+		return FileEntry{}, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return FileEntry{RelPath: rel, AbsPath: path, Hash: hex.EncodeToString(h.Sum(nil)), Size: n}, nil
 }

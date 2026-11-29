@@ -10,6 +10,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/profoundpanda/postview-oss/internal/access"
 	"github.com/profoundpanda/postview-oss/internal/artifact"
 	"github.com/profoundpanda/postview-oss/internal/blob"
 	"github.com/profoundpanda/postview-oss/internal/domain"
@@ -159,4 +160,20 @@ func (s *Artifacts) storeOutput(ctx context.Context, out *artifact.Output) (doma
 		refs = append(refs, store.BlobRef{Hash: hash, Size: int64(len(data))})
 	}
 	return manifest, refs, nil
+}
+
+// StoreBytes stores content supplied inline (for example by an MCP tool call)
+// and returns it as an upload file.
+func (s *Artifacts) StoreBytes(ctx context.Context, p access.Principal, path string, data []byte) (artifact.File, error) {
+	if !p.Authenticated() {
+		return artifact.File{}, domain.ErrUnauthorized
+	}
+	if err := s.checkWritable(); err != nil {
+		return artifact.File{}, err
+	}
+	hash, err := s.putBytes(ctx, data)
+	if err != nil {
+		return artifact.File{}, err
+	}
+	return artifact.File{Path: path, Hash: hash, Size: int64(len(data))}, nil
 }

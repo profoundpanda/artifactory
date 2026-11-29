@@ -10,6 +10,7 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/config"
 	"github.com/profoundpanda/postview-oss/internal/domain"
 	"github.com/profoundpanda/postview-oss/internal/httpx"
+	"github.com/profoundpanda/postview-oss/internal/oauth"
 	"github.com/profoundpanda/postview-oss/internal/service"
 	"github.com/profoundpanda/postview-oss/internal/settings"
 )
@@ -27,6 +28,11 @@ type Deps struct {
 	Audit     *service.Auditor
 	Setup     *service.Setup
 	Artifacts *service.Artifacts
+	Keys      *service.Keys
+	CLILogins *service.CLILogins
+	Uploads   *service.Uploads
+	OAuth     *oauth.Server
+	Activity  *service.Activity
 }
 
 type API struct{ Deps }
@@ -39,7 +45,8 @@ type route struct {
 }
 
 func (a *API) Register(mux *http.ServeMux) {
-	for _, r := range append(a.routes(), a.artifactRoutes()...) {
+	routes := append(a.routes(), a.artifactRoutes()...)
+	for _, r := range append(routes, a.agentRoutes()...) {
 		mux.HandleFunc(r.pattern, r.handler)
 	}
 }

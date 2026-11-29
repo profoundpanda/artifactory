@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useState } from 'react'
+import { CheckCircle2, CircleDashed, Download, KeyRound, Trash2 } from 'lucide-react'
+import { Button, Card, ErrorBanner, Input, PageHeader } from '../components/ui'
+import { CopyLine } from './SetupPage'
+import { api } from '../lib/api'
+import { relativeTime } from '../lib/format'
+
+interface ConnectInfo {
+  mcpUrl: string
+  baseUrl: string
+  skillUrl: string
+  lastSeen?: { at: string; tool: string }
+}
+
+interface ApiKey {
+  id: string
+  label: string
+  prefix: string
+  createdAt: string
+  lastUsedAt?: string
+}
+
+const clients = [
+  {
+    id: 'claude',
+    name: 'Claude',
+    steps: (url: string) => (
+      <ol className="list-decimal space-y-1.5 pl-5">
+        <li>In Claude (desktop app, web or Cowork) open <strong>Settings → Connectors</strong>.</li>
+        <li>
+          Choose <strong>Add custom connector</strong>, name it <em>Postview</em> and paste <code className="break-all font-mono text-xs">{url}</code>.
+        </li>
+        <li>Select <strong>Connect</strong> and sign in with your work account when asked.</li>
+        <li>In a chat, ask Claude to “publish this to Postview”.</li>
+      </ol>
+    ),
+  },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    steps: (url: string) => (
+      <ol className="list-decimal space-y-1.5 pl-5">
+        <li>
+          In ChatGPT open <strong>Settings → Apps &amp; Connectors</strong>. Custom connectors may need developer mode, or a workspace admin to allow them.
+        </li>
+        <li>
+          Create a connector named <em>Postview</em> with the URL <code className="break-all font-mono text-xs">{url}</code> and OAuth authentication.
+        </li>
+        <li>Sign in with your work account when asked, then enable the connector in a chat.</li>
+      </ol>
+    ),
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    steps: (url: string) => (
+      <div className="space-y-2">
+        <p>Add this to <code className="font-mono text-xs">~/.codex/config.toml</code>, then sign in when Codex prompts you:</p>
+        <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{`[mcp_servers.postview]\nurl = "${url}"`}</pre>
+      </div>
+    ),
+  },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    steps: (url: string) => (
+      <div className="space-y-2">
+        <p>Run this, then use <code className="font-mono text-xs">/mcp</code> in Claude Code to sign in:</p>
+        <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{`claude mcp add --transport http postview ${url}`}</pre>
+      </div>
+    ),
+  },
+  {
+    id: 'editors',
+    name: 'Cursor / VS Code',
+    steps: (url: string) => (
+      <div className="space-y-2">
+        <p>Add an HTTP MCP server to your editor's MCP configuration:</p>
+        <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{`{ "servers": { "postview": { "type": "http", "url": "${url}" } } }`}</pre>
+      </div>
+    ),
+  },
+]
+
+export function ConnectPage() {
+  const [info, setInfo] = useState<ConnectInfo | null>(null)
+  const [tab, setTab] = useState('claude')
+  const [error, setError] = useState<unknown>(null)
+
+  useEffect(() => {
+    const load = () => api.get<ConnectInfo>('/_api/connect').then(setInfo).catch(setError)
+    load()
+    const t = setInterval(load, 5000)
+    return () => clearInterval(t)
+  }, [])
+
+  const client = clients.find((c) => c.id === tab)!
+  return (
+    <div className="space-y-8">
+      <PageHeader title="Connect your assistant" description="Add Postview once, then ask your assistant to publish what it makes." />
+      <ErrorBanner error={error} />
+      {info && (
+        <>
+          <Card className="space-y-3 p-5">
+            <h2 className="text-sm font-semibold">Connector URL</h2>
+            <CopyLine value={info.mcpUrl} />
+            <div className="flex items-center gap-2 text-sm">
+              {info.lastSeen ? (
+                <>
+                  <CheckCircle2 size={16} className="text-accent" /> Connected. Your assistant last used <code className="font-mono text-xs">{info.lastSeen.tool}</code> {relativeTime(info.lastSeen.at)}.
+                </>
+              ) : (
+                <>
+                  <CircleDashed size={16} className="text-zinc-400" /> Waiting for your assistant's first request…
+                </>
+              )}
+            </div>
+          </Card>
+
+          <section>
+            <div className="mb-3 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+              {clients.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setTab(c.id)}
+                  className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${tab === c.id ? 'border-accent' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            <div className="max-w-2xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">{client.steps(info.mcpUrl)}</div>
+          </section>
+
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <div>
+              <h2 className="text-sm font-semibold">Agent skill</h2>
+              <p className="text-sm text-zinc-500">Optional. Teaches assistants that support skills how to build data-backed apps for Postview.</p>
+            </div>
+            <a href={info.skillUrl} className="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline">
+              <Download size={16} /> SKILL.md
+            </a>
+          </Card>
+
+          <ApiKeys baseUrl={info.baseUrl} />
+        </>
+      )}
+    </div>
+  )
+}
+
+function ApiKeys({ baseUrl }: { baseUrl: string }) {
+  const [keys, setKeys] = useState<ApiKey[]>([])
+  const [label, setLabel] = useState('')
+  const [created, setCreated] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const load = useCallback(() => api.get<{ keys: ApiKey[] }>('/_api/keys').then((r) => setKeys(r.keys)).catch(setError), [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <KeyRound size={16} /> Command line and API keys
+        </h2>
+        <p className="mt-1 text-sm text-zinc-500">
+          For scripts and CI. On your own machine, <code className="font-mono text-xs">postview login --server {baseUrl}</code> is easier.
+        </p>
+      </div>
+      <ErrorBanner error={error} />
+      {created && (
+        <div className="space-y-2 rounded-md border border-accent/40 bg-accent-soft/40 p-3 text-sm dark:bg-teal-950/40">
+          <p>Copy this key now. It won't be shown again.</p>
+          <CopyLine value={created} />
+        </div>
+      )}
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          api
+            .post<{ key: string }>('/_api/keys', { label })
+            .then((k) => {
+              setCreated(k.key)
+              setLabel('')
+              load()
+            })
+            .catch(setError)
+        }}
+      >
+        <Input aria-label="Key label" placeholder="Label, e.g. CI deploys" value={label} onChange={(e) => setLabel(e.target.value)} className="max-w-xs" />
+        <Button type="submit" variant="secondary">
+          Create key
+        </Button>
+      </form>
+      {keys.length > 0 && (
+        <Card className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {keys.map((k) => (
+            <div key={k.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+              <span className="min-w-0 flex-1 truncate">{k.label}</span>
+              <code className="font-mono text-xs text-zinc-500">{k.prefix}…</code>
+              <span className="text-xs text-zinc-500">{k.lastUsedAt ? `used ${relativeTime(k.lastUsedAt)}` : 'never used'}</span>
+              <button className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Revoke" onClick={() => api.del(`/_api/keys/${k.id}`).then(load).catch(setError)}>
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </Card>
+      )}
+    </section>
+  )
+}

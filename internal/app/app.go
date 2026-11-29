@@ -22,6 +22,8 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/config"
 	"github.com/profoundpanda/postview-oss/internal/content"
 	"github.com/profoundpanda/postview-oss/internal/lock"
+	"github.com/profoundpanda/postview-oss/internal/mcpserver"
+	"github.com/profoundpanda/postview-oss/internal/oauth"
 	"github.com/profoundpanda/postview-oss/internal/server"
 	"github.com/profoundpanda/postview-oss/internal/service"
 	"github.com/profoundpanda/postview-oss/internal/settings"
@@ -29,6 +31,7 @@ import (
 	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
 	"github.com/profoundpanda/postview-oss/jsruntime"
 	"github.com/profoundpanda/postview-oss/sdk"
+	"github.com/profoundpanda/postview-oss/skill"
 	"github.com/profoundpanda/postview-oss/web"
 )
 
@@ -40,6 +43,7 @@ type App struct {
 	settings  *settings.Service
 	accounts  *service.Accounts
 	artifacts *service.Artifacts
+	uploads   *service.Uploads
 	handler   http.Handler
 	jobs      []job
 	closers   []func() error
@@ -102,6 +106,22 @@ func (a *App) init(ctx context.Context) error {
 		Audit:      audit,
 		ContentURL: a.cfg.ContentOrigin,
 	})
+	keys := service.NewKeys(st, audit)
+	bearer := auth.NewBearer(st)
+	activity := service.NewActivity()
+	if a.uploads, err = service.NewUploads(filepath.Join(a.cfg.DataDir, "tmp", "uploads"), a.artifacts, signer, a.cfg.URL); err != nil {
+		return err
+	}
+	oauthServer := oauth.New(st, a.cfg.BaseURL.String(), a.cfg.URL("/mcp"), audit)
+	mcp := mcpserver.New(mcpserver.Deps{
+		Artifacts:           a.artifacts,
+		Uploads:             a.uploads,
+		Bearer:              bearer,
+		ResourceMetadataURL: oauthServer.ResourceMetadataURL(),
+		DashboardURL:        a.cfg.URL,
+		Activity:            activity,
+	})
+
 	contentServer := content.New(content.Deps{
 		Config:    a.cfg,
 		Artifacts: a.artifacts,
@@ -119,12 +139,24 @@ func (a *App) init(ctx context.Context) error {
 		Sessions:  sessions,
 		Handoff:   handoff,
 		Providers: auth.NewRegistry(providers...),
-		Authn:     sessions,
+		Authn:     auth.Chain(bearer, sessions),
 		Accounts:  a.accounts,
 		Audit:     audit,
 		Setup:     service.NewSetup(a.cfg, a.accounts, a.settings),
 		Artifacts: a.artifacts,
+		Keys:      keys,
+		CLILogins: service.NewCLILogins(keys),
+		Uploads:   a.uploads,
+		OAuth:     oauthServer,
+		Activity:  activity,
 	}).Register(mux)
+	oauthServer.Routes(mux, sessions.User, "/oauth/consent")
+	mux.Handle("/mcp", mcp.Handler())
+	mux.HandleFunc("GET /skill/SKILL.md", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="SKILL.md"`)
+		w.Write(skill.Markdown)
+	})
 	if a.cfg.DevLogin {
 		mux.HandleFunc("GET /auth/dev/login", devlogin.LoginForm(a.cfg.URL("/auth/dev/callback")))
 	}
@@ -134,6 +166,7 @@ func (a *App) init(ctx context.Context) error {
 	a.jobs = append(a.jobs,
 		job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials},
 		job{name: "empty-trash", interval: 6 * time.Hour, run: a.emptyTrash},
+		job{name: "sweep-uploads", interval: 15 * time.Minute, run: a.uploads.Sweep},
 	)
 	return a.announceSetup(ctx)
 }

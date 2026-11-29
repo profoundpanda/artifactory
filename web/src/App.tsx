@@ -8,6 +8,10 @@ import { ArtifactPage } from './pages/ArtifactPage'
 import { ArtifactsPage } from './pages/ArtifactsPage'
 import { LoginPage } from './pages/LoginPage'
 import { SetupPage } from './pages/SetupPage'
+import { CLILoginPage } from './pages/CLILoginPage'
+import { ConnectPage } from './pages/ConnectPage'
+import { ConsentPage } from './pages/ConsentPage'
+import { UploadLinkPage } from './pages/UploadLinkPage'
 
 function RequireUser({ children }: { children: ReactNode }) {
   const { session, loading } = useSession()
@@ -25,6 +29,22 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/setup" element={<SetupPage />} />
           <Route
+            path="/oauth/consent"
+            element={
+              <RequireUser>
+                <ConsentPage />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/cli/login"
+            element={
+              <RequireUser>
+                <CLILoginPage />
+              </RequireUser>
+            }
+          />
+          <Route
             element={
               <RequireUser>
                 <Layout />
@@ -33,6 +53,8 @@ export default function App() {
           >
             <Route path="/" element={<ArtifactsPage />} />
             <Route path="/a/:slug" element={<ArtifactPage />} />
+            <Route path="/connect" element={<ConnectPage />} />
+            <Route path="/upload/:id" element={<UploadLinkPage />} />
             <Route path="/admin/*" element={<AdminPage />} />
           </Route>
         </Routes>

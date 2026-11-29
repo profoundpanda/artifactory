@@ -118,6 +118,9 @@ func (s *Artifacts) Find(ctx context.Context, ref string) (*domain.Artifact, err
 	if errors.Is(err, domain.ErrNotFound) {
 		a, err = s.store.GetArtifactBySlug(ctx, strings.ToLower(ref))
 	}
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, domain.NewError(domain.ErrNotFound, fmt.Sprintf("no artifact called %q", ref))
+	}
 	return a, err
 }
 
