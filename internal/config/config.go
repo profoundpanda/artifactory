@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/profoundpanda/postview/internal/settings"
 )
 
 type Config struct {
@@ -24,6 +26,16 @@ type Config struct {
 
 	GoogleClientID     string
 	GoogleClientSecret string
+	S3AccessKeyID      string
+	S3SecretAccessKey  string
+}
+
+func (c *Config) Secrets() settings.Secrets {
+	return settings.Secrets{
+		Google:            settings.Google{ClientID: c.GoogleClientID, ClientSecret: c.GoogleClientSecret},
+		S3AccessKeyID:     c.S3AccessKeyID,
+		S3SecretAccessKey: c.S3SecretAccessKey,
+	}
 }
 
 func (c *Config) Secure() bool { return c.BaseURL.Scheme == "https" }
@@ -91,6 +103,8 @@ func Load(getenv Getenv) (*Config, error) {
 		OfficeConverter:    get("OFFICE_CONVERTER", ""),
 		GoogleClientID:     get("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: get("GOOGLE_CLIENT_SECRET", ""),
+		S3AccessKeyID:      get("S3_ACCESS_KEY_ID", ""),
+		S3SecretAccessKey:  get("S3_SECRET_ACCESS_KEY", ""),
 	}
 	if cfg.DevLogin && !cfg.IsLocal() {
 		return nil, fmt.Errorf("POSTVIEW_DEV_LOGIN is only allowed when POSTVIEW_BASE_URL is a localhost address")

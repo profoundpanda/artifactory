@@ -10,8 +10,6 @@ interface Target {
   region?: string
   bucket?: string
   prefix?: string
-  accessKeyId?: string
-  secretAccessKey?: string
   pathStyle?: boolean
 }
 
@@ -34,7 +32,7 @@ interface Status {
 
 export function BackupsTab() {
   const [cfg, setCfg] = useState<Backup | null>(null)
-  const [secretSet, setSecretSet] = useState(false)
+  const [keysSet, setKeysSet] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
   const [snapshots, setSnapshots] = useState<string[]>([])
   const [targetError, setTargetError] = useState('')
@@ -53,10 +51,10 @@ export function BackupsTab() {
 
   useEffect(() => {
     api
-      .get<{ backup: Backup; backupSecretSet: boolean }>('/_api/admin/settings')
+      .get<{ backup: Backup; s3KeysSet: boolean }>('/_api/admin/settings')
       .then((s) => {
         setCfg(s.backup)
-        setSecretSet(s.backupSecretSet)
+        setKeysSet(s.s3KeysSet)
       })
       .catch(setError)
     loadStatus().catch(setError)
@@ -75,9 +73,9 @@ export function BackupsTab() {
   async function save() {
     setError(null)
     try {
-      const r = await api.patch<{ backup: Backup; backupSecretSet: boolean }>('/_api/admin/settings', { backup: cfg })
+      const r = await api.patch<{ backup: Backup; s3KeysSet: boolean }>('/_api/admin/settings', { backup: cfg })
       setCfg(r.backup)
-      setSecretSet(r.backupSecretSet)
+      setKeysSet(r.s3KeysSet)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       loadStatus()
@@ -152,12 +150,9 @@ export function BackupsTab() {
             <Field label="Region" htmlFor="region">
               <Input id="region" value={t.region ?? ''} onChange={(e) => setTarget({ region: e.target.value })} placeholder="us-east-1" />
             </Field>
-            <Field label="Access key ID" htmlFor="akid">
-              <Input id="akid" value={t.accessKeyId ?? ''} onChange={(e) => setTarget({ accessKeyId: e.target.value })} />
-            </Field>
-            <Field label="Secret access key" hint={secretSet ? 'Set. Leave empty to keep it.' : undefined} htmlFor="sak">
-              <Input id="sak" type="password" value={t.secretAccessKey ?? ''} onChange={(e) => setTarget({ secretAccessKey: e.target.value })} />
-            </Field>
+            <p className={`text-sm sm:col-span-2 ${keysSet ? 'text-zinc-500' : 'text-amber-700 dark:text-amber-400'}`}>
+              {keysSet ? 'Access keys are set through environment variables.' : 'Set POSTVIEW_S3_ACCESS_KEY_ID and POSTVIEW_S3_SECRET_ACCESS_KEY in the server environment and restart.'}
+            </p>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!!t.pathStyle} onChange={(e) => setTarget({ pathStyle: e.target.checked })} /> Path-style URLs (MinIO and some providers)
             </label>

@@ -47,8 +47,11 @@ func TargetFor(t settings.BackupTarget) (backup.Target, error) {
 	case "dir", "":
 		return backup.NewDir(t.Path)
 	case "s3":
-		if t.Bucket == "" || t.AccessKeyID == "" || t.SecretAccessKey == "" {
-			return nil, domain.NewError(domain.ErrInvalid, "S3 backups need a bucket, access key ID and secret access key")
+		if t.Bucket == "" {
+			return nil, domain.NewError(domain.ErrInvalid, "S3 backups need a bucket")
+		}
+		if t.AccessKeyID == "" || t.SecretAccessKey == "" {
+			return nil, domain.NewError(domain.ErrInvalid, "S3 backups need POSTVIEW_S3_ACCESS_KEY_ID and POSTVIEW_S3_SECRET_ACCESS_KEY set in the server's environment")
 		}
 		return &backup.S3{Endpoint: t.Endpoint, Region: t.Region, Bucket: t.Bucket, Prefix: t.Prefix, AccessKey: t.AccessKeyID, SecretKey: t.SecretAccessKey, PathStyle: t.PathStyle}, nil
 	}

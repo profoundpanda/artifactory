@@ -15,8 +15,8 @@ import (
 const storageKey = "instance"
 
 type Google struct {
-	ClientID     string `json:"clientId"`
-	ClientSecret string `json:"clientSecret"`
+	ClientID     string
+	ClientSecret string
 }
 
 func (g Google) Configured() bool { return g.ClientID != "" && g.ClientSecret != "" }
@@ -36,8 +36,8 @@ type BackupTarget struct {
 	Region          string `json:"region,omitempty"`
 	Bucket          string `json:"bucket,omitempty"`
 	Prefix          string `json:"prefix,omitempty"`
-	AccessKeyID     string `json:"accessKeyId,omitempty"`
-	SecretAccessKey string `json:"secretAccessKey,omitempty"`
+	AccessKeyID     string `json:"-"`
+	SecretAccessKey string `json:"-"`
 	PathStyle       bool   `json:"pathStyle,omitempty"`
 }
 
@@ -49,7 +49,7 @@ type Backup struct {
 }
 
 type Settings struct {
-	Google         Google             `json:"google"`
+	Google         Google             `json:"-"`
 	AllowedDomains []string           `json:"allowedDomains"`
 	DefaultAccess  domain.AccessLevel `json:"defaultAccess"`
 	SessionDays    int                `json:"sessionDays"`
@@ -88,24 +88,27 @@ func (s Settings) DomainAllowed(email string) bool {
 	return false
 }
 
-// Overrides are values pinned by the environment; they win over stored settings.
-type Overrides struct {
-	Google Google
+// Secrets come only from the environment. Their fields are excluded from JSON,
+// so they are never stored in the database, included in backups or returned by the API.
+type Secrets struct {
+	Google            Google
+	S3AccessKeyID     string
+	S3SecretAccessKey string
 }
 
 type Service struct {
-	store     store.Settings
-	overrides Overrides
-	mu        sync.RWMutex
-	cached    *Settings
+	store   store.Settings
+	secrets Secrets
+	mu      sync.RWMutex
+	cached  *Settings
 }
 
-func NewService(st store.Settings, o Overrides) *Service { return &Service{store: st, overrides: o} }
+func NewService(st store.Settings, sec Secrets) *Service { return &Service{store: st, secrets: sec} }
 
 func (s *Service) Get(ctx context.Context) (Settings, error) {
 	s.mu.RLock()
 	if s.cached != nil {
-		out := s.withOverrides(*s.cached)
+		out := s.withSecrets(*s.cached)
 		s.mu.RUnlock()
 		return out, nil
 	}
@@ -118,16 +121,17 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	s.cached = &loaded
-	return s.withOverrides(loaded), nil
+	return s.withSecrets(loaded), nil
 }
 
 func (s *Service) Update(ctx context.Context, fn func(*Settings) error) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	current, err := s.load(ctx)
+	loaded, err := s.load(ctx)
 	if err != nil {
 		return Settings{}, err
 	}
+	current := s.withSecrets(loaded)
 	if err := fn(&current); err != nil {
 		return Settings{}, err
 	}
@@ -139,11 +143,8 @@ func (s *Service) Update(ctx context.Context, fn func(*Settings) error) (Setting
 		return Settings{}, err
 	}
 	s.cached = &current
-	return s.withOverrides(current), nil
+	return current, nil
 }
-
-// GoogleFromEnv reports whether Google credentials are pinned by the environment.
-func (s *Service) GoogleFromEnv() bool { return s.overrides.Google.Configured() }
 
 func (s *Service) load(ctx context.Context) (Settings, error) {
 	out := Defaults()
@@ -154,9 +155,9 @@ func (s *Service) load(ctx context.Context) (Settings, error) {
 	return out, json.Unmarshal([]byte(raw), &out)
 }
 
-func (s *Service) withOverrides(in Settings) Settings {
-	if s.overrides.Google.Configured() {
-		in.Google = s.overrides.Google
-	}
+func (s *Service) withSecrets(in Settings) Settings {
+	in.Google = s.secrets.Google
+	in.Backup.Target.AccessKeyID = s.secrets.S3AccessKeyID
+	in.Backup.Target.SecretAccessKey = s.secrets.S3SecretAccessKey
 	return in
 }

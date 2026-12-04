@@ -90,7 +90,7 @@ Each artifact's data lives in its own SQLite file, as an append-only change log 
 Postview is one Go binary, shipped as a Docker image. You need:
 
 - a small VM (2 vCPU, 2–4 GB RAM) with an SSD block disk for `/data`
-- two DNS names: one for the app (`artifacts.example.com`) and a wildcard for artifacts (`*.example-content.com`), so each artifact runs on its own isolated origin
+- two DNS names: one for the app (`postview.example.com`) and a wildcard on a separate domain for artifacts (`*.example-hub.com`), so each artifact runs on its own isolated origin
 - a Google OAuth client for sign-in
 
 ```sh

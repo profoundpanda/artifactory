@@ -254,14 +254,17 @@ Bootstrap with env vars only:
 POSTVIEW_BASE_URL=https://artifacts.acme.com
 POSTVIEW_CONTENT_DOMAIN=acme-usercontent.com
 POSTVIEW_DATA_DIR=/data
-# optional: POSTVIEW_GOOGLE_CLIENT_ID / _SECRET (otherwise entered in the setup wizard)
+POSTVIEW_GOOGLE_CLIENT_ID=...
+POSTVIEW_GOOGLE_CLIENT_SECRET=...
+# optional, for S3 backups: POSTVIEW_S3_ACCESS_KEY_ID / POSTVIEW_S3_SECRET_ACCESS_KEY
+# Secrets are read only from the environment, never stored in the database.
 ```
 
 **First run:**
 1. The server prints a one-time **setup URL with a token** to the logs. This prevents someone else claiming a fresh instance.
 2. The wizard:
    - checks DNS and TLS for both hostnames and checks storage
-   - enters Google OAuth credentials, with a guided setup that shows the exact redirect URI to paste
+   - checks Google sign-in is configured, and shows the exact redirect URI if it isn't
    - sets allowed domains
    - makes the first Google login the admin
 
@@ -271,7 +274,7 @@ POSTVIEW_DATA_DIR=/data
 |---|---|
 | Overview | Health, version, disk usage, last backup, update available |
 | People | Members, invites (copy link; email if SMTP is configured), promote/demote, disable |
-| Sign-in | Google credentials, allowed domains, session length. The provider list is ready for more |
+| Sign-in | Whether Google is configured, allowed domains, session length. The provider list is ready for more |
 | Artifacts | All artifacts, owner, access, size, data size; change access, transfer owner, delete |
 | Defaults & limits | Default access level, upload size, the data limits in §7.5 |
 | Connect | The Connect page content, OAuth client list (revoke) |

@@ -43,7 +43,7 @@ export interface Check {
 export interface SetupStatus {
   needed: boolean
   checks: Check[]
-  googleFromEnv: boolean
+  googleConfigured: boolean
   googleReady: boolean
   allowedDomains: string[]
   redirectUri: string

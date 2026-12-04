@@ -8,9 +8,9 @@ These hold on any platform. A deployment that breaks one of them will lose data 
 
 1. **Exactly one Postview process per data directory.** Postview locks `/data/postview.lock` on start and refuses to run if another process holds it. Don't run replicas. On Kubernetes, use a StatefulSet with `replicas: 1` and the `Recreate` update strategy.
 2. **`/data` is a local or block disk.** Examples are AWS EBS, Google Persistent Disk, Azure Managed Disk, a local SSD, or a Kubernetes `ReadWriteOnce` volume backed by one of those. **Never** use a network filesystem: NFS, SMB, AWS EFS, Azure Files and Cloud Storage FUSE can all corrupt SQLite.
-3. **Two public hostnames with TLS:**
-   - `POSTVIEW_BASE_URL`, for example `https://artifacts.example.com`, serves the dashboard, API and MCP endpoint.
-   - `*.POSTVIEW_CONTENT_DOMAIN`, for example `*.example-content.com`, serves each artifact on its own subdomain. Use a domain that is **not** a parent of the base host. A separate registrable domain is best, because it keeps artifact pages fully isolated from the dashboard.
+3. **Two public hostnames with TLS** (see "Choosing your domains" below):
+   - `POSTVIEW_BASE_URL`, for example `https://postview.example.com`, serves the dashboard, API and MCP endpoint.
+   - `*.POSTVIEW_CONTENT_DOMAIN`, for example `*.example-hub.com`, serves each artifact on its own subdomain.
 
    Both must be reachable from the internet. AI assistants connect to Postview from their vendors' clouds.
 4. **The reverse proxy:**
@@ -20,19 +20,27 @@ These hold on any platform. A deployment that breaks one of them will lose data 
    - allows request bodies of at least 100 MB, for uploads
 5. **Backups go somewhere that doesn't share the disk's failure domain,** such as an object-storage bucket in another zone or region. Configure them in **Admin → Backups**.
 
+### Choosing your domains
+
+- **Dashboard:** a subdomain of your company's own domain, such as `postview.example.com`. This is the trusted app people sign in to.
+- **Artifacts:** a separate registrable domain that you buy only for Postview, such as `example-hub.com`. Each artifact is served at `<slug>.example-hub.com`.
+
+Don't serve artifacts from a subdomain of your company's domain, such as `*.pv.example.com`. Artifacts are pages that anyone in the company can publish, including scripts. On a subdomain of your domain they could set cookies for your other sites, and a page that copies your login screen would sit on a trusted-looking address. On their own domain they can do neither. Postview refuses to start if the dashboard host is a subdomain of the content domain. Leave the bare content domain unused, or redirect it to the dashboard.
+
 ## 2. Configuration
 
-Only a few settings are environment variables. Everything else is configured in the admin panel after first start.
+Only a few settings are environment variables: the hostnames and every secret. Secrets are read only from the environment. They are never entered in the UI, stored in the database or included in backups. Everything else is configured in the admin panel after first start.
 
 | Variable | Required | Example | Notes |
 |---|---|---|---|
-| `POSTVIEW_BASE_URL` | yes | `https://artifacts.example.com` | No path |
-| `POSTVIEW_CONTENT_DOMAIN` | yes | `example-content.com` | Bare domain; artifacts live at `<slug>.example-content.com` |
+| `POSTVIEW_BASE_URL` | yes | `https://postview.example.com` | No path |
+| `POSTVIEW_CONTENT_DOMAIN` | yes | `example-hub.com` | Bare domain; artifacts live at `<slug>.example-hub.com` |
 | `POSTVIEW_DATA_DIR` | no | `/data` | Default `/data` in the Docker image |
 | `POSTVIEW_LISTEN` | no | `:8080` | Public HTTP listener (behind your proxy) |
 | `POSTVIEW_INTERNAL_LISTEN` | no | `:8081` | Endpoints for the proxy only (on-demand TLS check). Never expose it publicly |
 | `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions. If unset, one is generated in the data directory |
-| `POSTVIEW_GOOGLE_CLIENT_ID` / `POSTVIEW_GOOGLE_CLIENT_SECRET` | no | | Can also be entered in the setup wizard |
+| `POSTVIEW_GOOGLE_CLIENT_ID` / `POSTVIEW_GOOGLE_CLIENT_SECRET` | yes, outside local development | | Google OAuth client for sign-in (§4) |
+| `POSTVIEW_S3_ACCESS_KEY_ID` / `POSTVIEW_S3_SECRET_ACCESS_KEY` | for S3 backups | | Keys for the backup bucket chosen in Admin → Backups. Also used by `postview backup` and `postview restore` |
 | `POSTVIEW_OFFICE_CONVERTER` | no | `/usr/bin/soffice` | LibreOffice binary for deck previews. Found on `PATH` automatically; `off` disables previews |
 
 ## 3. Reference setup: one VM with Docker Compose
@@ -48,11 +56,17 @@ This is the cheapest and simplest setup.
 **DNS:** both records point at the static IP.
 
 ```
-artifacts.example.com      A   <ip>
-*.example-content.com      A   <ip>
+postview.example.com   A   <ip>
+*.example-hub.com      A   <ip>
 ```
 
-**Files:** copy `deploy/docker-compose.yml`, `deploy/Caddyfile` and `deploy/.env.example` (renamed to `.env`) into `/srv/postview/`, then fill in `.env`.
+**Files:** copy `deploy/docker-compose.yml`, `deploy/Caddyfile` and `deploy/.env.example` (renamed to `.env`) into `/srv/postview/`, then fill in `.env` and make it readable only by root: `chmod 600 .env`.
+
+**Folder ownership:** the container runs as user ID 10001. Create the data and backup folders and give them to that user before the first start, or Postview can't write to them:
+
+```sh
+cd /srv/postview && mkdir -p data backups && sudo chown 10001:10001 data backups
+```
 
 **Start:**
 
@@ -83,13 +97,14 @@ Expect a few seconds of downtime. Migrations run automatically on start.
 
 1. Open the setup URL from the logs. It contains a one-time token, so nobody else can claim a fresh instance.
 2. The wizard checks that both hostnames resolve and serve TLS, and that the data directory is writable.
-3. **Google sign-in:**
+3. **Google sign-in**, done before the first start:
    - In Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID** of type **Web application**.
-   - Add the authorised redirect URI `https://artifacts.example.com/auth/google/callback`, using your base URL.
-   - Paste the client ID and secret into the wizard.
+   - Add the authorised redirect URI `https://postview.example.com/auth/google/callback`, using your base URL.
+   - If you use Google Workspace, set the OAuth consent screen's user type to **Internal**, so only your organization's accounts can sign in.
+   - Put the client ID and secret in `.env` as `POSTVIEW_GOOGLE_CLIENT_ID` and `POSTVIEW_GOOGLE_CLIENT_SECRET`. If you add them later, restart Postview.
 4. Optionally enter the email domains whose members may sign in without an invite, for example `example.com`.
 5. Sign in with Google. The first account to sign in through the wizard becomes the admin.
-6. Share `https://artifacts.example.com/connect` with your team. It explains how to add Postview to Claude, ChatGPT, Codex and other assistants.
+6. Share `https://postview.example.com/connect` with your team. It explains how to add Postview to Claude, ChatGPT, Codex and other assistants.
 
 ## 5. Platform notes
 
@@ -107,6 +122,6 @@ Use any VM or container service that satisfies §1.
 
 - **Health:** `GET /healthz` (process up) and `GET /readyz` (database reachable).
 - **Logs:** JSON on stderr.
-- **Backups:** Admin → Backups sets a schedule and a target: a directory such as the `/backups` volume in the reference compose file, or any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2, or Google Cloud Storage with HMAC keys). **Back up now** runs one immediately. With the server stopped, `postview backup` does the same from the command line.
+- **Backups:** Admin → Backups sets a schedule and a target: a directory such as the `/backups` volume in the reference compose file, or any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2, or Google Cloud Storage with HMAC keys). A bucket's keys go in `.env`, never in the admin panel. **Back up now** runs one immediately. With the server stopped, `postview backup` does the same from the command line.
 - **Restore:** with the server stopped, run `postview restore --from <target> --data /data`, then start it again. Rehearse this once.
 - **Disk space:** Postview refuses new uploads and data writes when free space on `/data` runs low, and shows a warning in the admin panel. Grow the disk before that happens.

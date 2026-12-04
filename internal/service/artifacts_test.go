@@ -43,7 +43,7 @@ func newFixture(t *testing.T) *fixture {
 	svc := NewArtifacts(ArtifactsDeps{
 		Store: st, Blobs: blobs, Policy: access.DefaultPolicy(),
 		Kinds:      artifact.NewRegistry(artifact.Site{}, artifact.HTML{}, artifact.Markdown{}),
-		Settings:   settings.NewService(st, settings.Overrides{}),
+		Settings:   settings.NewService(st, settings.Secrets{}),
 		Audit:      NewAuditor(st),
 		ContentURL: func(slug string) string { return "https://" + slug + ".content.test" },
 	})

@@ -19,7 +19,7 @@ func newAccounts(t *testing.T) (*Accounts, *settings.Service) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	set := settings.NewService(st, settings.Overrides{})
+	set := settings.NewService(st, settings.Secrets{})
 	return NewAccounts(st, set, NewAuditor(st)), set
 }
 
