@@ -70,6 +70,8 @@ export interface Artifact {
   id: string
   slug: string
   title: string
+  description: string
+  tags: string[]
   kind: string
   ownerId: string
   access: AccessLevel
@@ -81,6 +83,12 @@ export interface Artifact {
   owner?: Person
   hasPassword: boolean
   permissions: { canWrite: boolean; canManage: boolean }
+}
+
+export interface Tag {
+  name: string
+  artifacts: number
+  createdAt: string
 }
 
 export interface Revision {

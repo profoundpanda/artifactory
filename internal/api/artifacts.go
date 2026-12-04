@@ -29,7 +29,7 @@ func (a *API) artifactRoutes() []route {
 
 func (a *API) listArtifacts(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	list, err := a.Artifacts.List(r.Context(), principal(r), service.ListFilter{Mine: q.Get("mine") == "1", Query: q.Get("q"), Deleted: q.Get("trash") == "1"})
+	list, err := a.Artifacts.List(r.Context(), principal(r), service.ListFilter{Mine: q.Get("mine") == "1", Query: q.Get("q"), Tags: q["tag"], Deleted: q.Get("trash") == "1"})
 	if err != nil {
 		httpx.Error(w, r, err)
 		return

@@ -159,7 +159,7 @@ Every content-origin page can load the data SDK (§7). The `react`, `html` and `
 
 ### 6.4 MCP tools (v1)
 
-`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts`, `get_artifact` (versions, access, link), `set_access` (level and optional password), `restore_version`, `archive_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
+`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts` (filter by words or tags), `list_tags`, `get_artifact` (versions, access, link), `update_details` (title, description, tags), `set_access` (level and optional password), `restore_version`, `archive_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
 
 ---
 

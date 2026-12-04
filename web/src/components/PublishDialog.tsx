@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { AccessFields } from './AccessFields'
 import { DropZone } from './DropZone'
-import { Button, ErrorBanner, Field, Input, Modal } from './ui'
+import { TagPicker } from './Tags'
+import { Button, ErrorBanner, Field, Input, Modal, Textarea } from './ui'
+import { useTags } from '../lib/tags'
 import { publishFiles, type LocalFile } from '../lib/upload'
 import type { AccessLevel, Artifact, PublishResult } from '../lib/types'
 
@@ -9,6 +11,9 @@ import type { AccessLevel, Artifact, PublishResult } from '../lib/types'
 export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: Artifact; onClose: () => void; onPublished: (r: PublishResult) => void }) {
   const [files, setFiles] = useState<LocalFile[]>([])
   const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [tags, setTags] = useState<string[]>([])
+  const available = useTags()
   const [level, setLevel] = useState<AccessLevel>('internal_view')
   const [password, setPassword] = useState('')
   const [mode, setMode] = useState<'new' | 'overwrite'>('new')
@@ -22,7 +27,9 @@ export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: A
     try {
       const result = await publishFiles(
         files,
-        artifact ? { artifact: artifact.id, mode, message } : { title, access: level, password: level === 'public_password' ? password : undefined },
+        artifact
+          ? { artifact: artifact.id, mode, message }
+          : { title, description, tags, access: level, password: level === 'public_password' ? password : undefined },
         setProgress,
       )
       onPublished(result)
@@ -54,7 +61,10 @@ export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: A
         <>
           <fieldset className="grid grid-cols-2 gap-2">
             {(['new', 'overwrite'] as const).map((m) => (
-              <label key={m} className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${mode === m ? 'border-accent' : 'border-zinc-200 dark:border-zinc-800'}`}>
+              <label
+                key={m}
+                className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${mode === m ? 'border-accent' : 'border-zinc-200 dark:border-zinc-800'}`}
+              >
                 <input type="radio" name="mode" className="mr-2" checked={mode === m} onChange={() => setMode(m)} />
                 {m === 'new' ? `New version (v${artifact.currentVersion + 1})` : `Replace v${artifact.currentVersion}`}
               </label>
@@ -67,8 +77,21 @@ export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: A
       ) : (
         <>
           <Field label="Title" hint="Also used for the link, e.g. team-tasks.your-domain" htmlFor="title">
-            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={files[0]?.path.replace(/\.[^.]+$/, '') ?? 'Q3 planning deck'} />
+            <Input
+              id="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={files[0]?.path.replace(/\.[^.]+$/, '') ?? 'Q3 planning deck'}
+            />
           </Field>
+          <Field label="Description (optional)" hint="One sentence on what it is and who it's for. Used in search." htmlFor="description">
+            <Textarea id="description" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          {available && available.length > 0 && (
+            <Field label="Tags">
+              <TagPicker available={available.map((t) => t.name)} value={tags} onChange={setTags} />
+            </Field>
+          )}
           <AccessFields level={level} onLevel={setLevel} password={password} onPassword={setPassword} />
         </>
       )}

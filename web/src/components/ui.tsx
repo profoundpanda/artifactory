@@ -6,8 +6,7 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-white hover:bg-accent-strong disabled:opacity-60',
-  secondary:
-    'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800',
+  secondary: 'border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:opacity-60',
   ghost: 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
 }
@@ -21,9 +20,22 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   )
 }
 
-export function LinkButton({ href, children, variant = 'primary', className = '' }: { href: string; children: ReactNode; variant?: Variant; className?: string }) {
+export function LinkButton({
+  href,
+  children,
+  variant = 'primary',
+  className = '',
+}: {
+  href: string
+  children: ReactNode
+  variant?: Variant
+  className?: string
+}) {
   return (
-    <a href={href} className={`inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${variants[variant]} ${className}`}>
+    <a
+      href={href}
+      className={`inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${variants[variant]} ${className}`}
+    >
       {children}
     </a>
   )
@@ -73,7 +85,11 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null
   const message = error instanceof Error ? error.message : String(error)
-  return <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{message}</div>
+  return (
+    <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+      {message}
+    </div>
+  )
 }
 
 export function Spinner({ label = 'Loading' }: { label?: string }) {
@@ -104,22 +120,23 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onMouseDown={onClose}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog; Escape and the close button do the same from the keyboard
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/40 p-4 backdrop-blur-[2px] sm:items-center" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-lg rounded-lg bg-white shadow-xl dark:bg-zinc-900"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-xl bg-white shadow-2xl ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
           <h2 className="font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Close">
             <X size={18} />
           </button>
         </div>
-        <div className="space-y-4 px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">{footer}</div>}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">{footer}</div>}
       </div>
     </div>
   )
@@ -134,7 +151,10 @@ export function Avatar({ name, src, size = 28 }: { name: string; src?: string; s
     .map((p) => p[0]?.toUpperCase())
     .join('')
   return (
-    <span style={{ width: size, height: size }} className="inline-flex items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-strong">
+    <span
+      style={{ width: size, height: size }}
+      className="inline-flex items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-strong"
+    >
       {initials || '?'}
     </span>
   )

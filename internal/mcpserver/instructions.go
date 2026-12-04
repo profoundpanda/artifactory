@@ -10,6 +10,10 @@ How to publish:
 - Text files: call publish_artifact with the file contents inline.
 - Binary or large files: if you can run shell commands with network access, call begin_upload, PUT each file to its putUrl (for example curl -T file "<putUrl>"), then commit_upload. Otherwise send base64 pieces with upload_chunk and then commit_upload. If you can't reach the files at all, call create_upload_link and give the person the link to drop the files on.
 
+Finding it later:
+- When publishing something new, call list_tags first and pass the one to three tags that fit as "tags". Only existing tags are accepted; don't invent new ones. If none fit, or none exist, leave tags out.
+- Also pass "description": one plain sentence saying what it is and who it is for, such as "Q3 pipeline review for the GTM team, with win rates by segment."
+
 Updating:
 - To change an artifact you already published in this conversation, pass its slug as "artifact" with mode "overwrite" for small fixes, or mode "new" to keep the previous version available. When unsure, or when the person asks for a new version, use "new".
 

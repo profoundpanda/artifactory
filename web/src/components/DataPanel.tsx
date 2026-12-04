@@ -17,7 +17,14 @@ export function DataPanel({ artifactId }: { artifactId: string }) {
   const [docs, setDocs] = useState<Doc[]>([])
   const [error, setError] = useState<unknown>(null)
 
-  const load = useCallback(() => api.get<{ data: Stat[] }>(`/_api/artifacts/${artifactId}/data`).then((r) => setStats(r.data)).catch(setError), [artifactId])
+  const load = useCallback(
+    () =>
+      api
+        .get<{ data: Stat[] }>(`/_api/artifacts/${artifactId}/data`)
+        .then((r) => setStats(r.data))
+        .catch(setError),
+    [artifactId],
+  )
   useEffect(() => {
     load()
   }, [load])
@@ -29,7 +36,8 @@ export function DataPanel({ artifactId }: { artifactId: string }) {
 
   async function exportAll() {
     const out: Record<string, Doc[]> = {}
-    for (const s of stats ?? []) out[s.name] = (await api.get<{ data: Doc[] }>(`/_api/artifacts/${artifactId}/data?collection=${encodeURIComponent(s.name)}&limit=500`)).data
+    for (const s of stats ?? [])
+      out[s.name] = (await api.get<{ data: Doc[] }>(`/_api/artifacts/${artifactId}/data?collection=${encodeURIComponent(s.name)}&limit=500`)).data
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }))
     a.download = 'app-data.json'
@@ -51,7 +59,8 @@ export function DataPanel({ artifactId }: { artifactId: string }) {
             variant="ghost"
             className="text-red-600"
             onClick={() => {
-              if (window.confirm('Delete all of this app’s data? This cannot be undone.')) api.del(`/_api/artifacts/${artifactId}/data`).then(load).catch(setError)
+              if (window.confirm('Delete all of this app’s data? This cannot be undone.'))
+                api.del(`/_api/artifacts/${artifactId}/data`).then(load).catch(setError)
             }}
           >
             Reset
@@ -62,7 +71,11 @@ export function DataPanel({ artifactId }: { artifactId: string }) {
       <Card className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {stats.map((s) => (
           <div key={s.name}>
-            <button className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50" onClick={() => show(s.name)}>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+              onClick={() => show(s.name)}
+            >
               <span className="font-mono">{s.name === '_kv' ? 'storage (key-value)' : s.name}</span>
               <span className="text-zinc-500">{s.count} documents</span>
             </button>

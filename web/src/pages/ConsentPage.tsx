@@ -47,8 +47,8 @@ export function ConsentPage() {
             <div>
               <h1 className="text-lg font-semibold">Connect {info.client.name}?</h1>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                <strong>{info.client.name}</strong> ({info.client.redirectHost}) will be able to publish, update and share artifacts as <strong>{session?.user?.email}</strong>, and see the
-                artifacts you can see.
+                <strong>{info.client.name}</strong> ({info.client.redirectHost}) will be able to publish, update and share artifacts as{' '}
+                <strong>{session?.user?.email}</strong>, and see the artifacts you can see.
               </p>
             </div>
             <div className="flex gap-2">

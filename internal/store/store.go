@@ -55,7 +55,10 @@ type ArtifactFilter struct {
 	IncludeDeleted bool
 	OnlyDeleted    bool
 	DeletedBefore  *time.Time
-	Search         string
+	// Search matches every word against the title, link name, description, tags and owner.
+	Search string
+	// Tags keeps artifacts that have all of these tags.
+	Tags []string
 }
 
 type Artifacts interface {
@@ -65,6 +68,7 @@ type Artifacts interface {
 	ListArtifacts(ctx context.Context, f ArtifactFilter) ([]domain.Artifact, error)
 	UpdateArtifact(ctx context.Context, a *domain.Artifact) error
 	DeleteArtifact(ctx context.Context, id string) error
+	SetArtifactTags(ctx context.Context, artifactID string, tags []string) error
 	SlugTaken(ctx context.Context, slug string) (bool, error)
 }
 
@@ -171,6 +175,14 @@ type Audit interface {
 	ListAudit(ctx context.Context, f AuditFilter) ([]domain.AuditEntry, error)
 }
 
+type Tags interface {
+	// ListTags counts only artifacts that aren't archived.
+	ListTags(ctx context.Context) ([]domain.Tag, error)
+	CreateTag(ctx context.Context, t *domain.Tag) error
+	RenameTag(ctx context.Context, from, to string) error
+	DeleteTag(ctx context.Context, name string) error
+}
+
 type Store interface {
 	Users
 	Identities
@@ -178,6 +190,7 @@ type Store interface {
 	Invites
 	Settings
 	Artifacts
+	Tags
 	Versions
 	BlobRefs
 	APIKeys

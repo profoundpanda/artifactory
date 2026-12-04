@@ -14,6 +14,8 @@ async function sha256(file: File): Promise<string> {
 export interface PublishOptions {
   artifact?: string
   title?: string
+  description?: string
+  tags?: string[]
   mode?: 'new' | 'overwrite'
   access?: AccessLevel
   password?: string
@@ -54,7 +56,7 @@ async function walk(entry: Entry, prefix: string, out: LocalFile[]) {
     for (;;) {
       const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject))
       if (!batch.length) break
-      for (const child of batch) await walk(child as Entry, prefix + entry.name + '/', out)
+      for (const child of batch) await walk(child as Entry, `${prefix}${entry.name}/`, out)
     }
   }
 }

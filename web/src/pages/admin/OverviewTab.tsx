@@ -39,15 +39,29 @@ export function OverviewTab() {
 
   const usedPct = o.disk.total ? Math.round(((o.disk.total - o.disk.free) / o.disk.total) * 100) : 0
   const warnings: React.ReactNode[] = []
-  if (o.disk.low) warnings.push(<>The data disk is almost full ({bytes(o.disk.free)} free). Uploads and data writes are paused until you free space or grow the disk.</>)
-  if (!o.backupsEnabled) warnings.push(<>Scheduled backups are off. <Link to="/admin/backups" className="underline">Turn them on</Link> so a lost disk doesn't mean lost work.</>)
+  if (o.disk.low)
+    warnings.push(<>The data disk is almost full ({bytes(o.disk.free)} free). Uploads and data writes are paused until you free space or grow the disk.</>)
+  if (!o.backupsEnabled)
+    warnings.push(
+      <>
+        Scheduled backups are off.{' '}
+        <Link to="/admin/backups" className="underline">
+          Turn them on
+        </Link>{' '}
+        so a lost disk doesn't mean lost work.
+      </>,
+    )
   else if (o.backup.lastRun && !o.backup.ok) warnings.push(<>The last backup failed: {o.backup.error}</>)
   if (o.devLogin) warnings.push(<>Development sign-in is enabled. Anyone who can reach this server can sign in as anyone.</>)
 
   return (
     <div className="space-y-6">
       {warnings.map((w, i) => (
-        <div key={i} className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: the warnings are rebuilt on each render and never reordered
+          key={i}
+          className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
           <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span>{w}</span>
         </div>
       ))}
@@ -55,13 +69,20 @@ export function OverviewTab() {
         <Stat label="Members" value={o.users} />
         <Stat label="Artifacts" value={o.artifacts} hint={o.trashed ? `${o.trashed} archived` : undefined} />
         <Stat label="Disk used" value={`${usedPct}%`} hint={o.disk.total ? `${bytes(o.disk.free)} free of ${bytes(o.disk.total)}` : undefined} />
-        <Stat label="Last backup" value={o.backup.lastRun ? relativeTime(o.backup.lastRun) : 'never'} hint={o.backup.running ? 'running now' : o.backup.lastRun ? (o.backup.ok ? 'succeeded' : 'failed') : undefined} />
+        <Stat
+          label="Last backup"
+          value={o.backup.lastRun ? relativeTime(o.backup.lastRun) : 'never'}
+          hint={o.backup.running ? 'running now' : o.backup.lastRun ? (o.backup.ok ? 'succeeded' : 'failed') : undefined}
+        />
       </div>
       <Card className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
         {[
           ['Version', o.version],
           ['Data directory', o.dataDir],
-          ['Deck previews', o.deckPreviews ? 'On (LibreOffice found)' : 'Off. Decks publish as downloads. Use the image built with LibreOffice to preview them.'],
+          [
+            'Deck previews',
+            o.deckPreviews ? 'On (LibreOffice found)' : 'Off. Decks publish as downloads. Use the image built with LibreOffice to preview them.',
+          ],
         ].map(([k, v]) => (
           <div key={k} className="flex flex-wrap gap-2 px-4 py-2.5">
             <span className="w-40 text-zinc-500">{k}</span>

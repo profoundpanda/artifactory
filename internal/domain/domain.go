@@ -64,6 +64,8 @@ type Artifact struct {
 	ID               string      `json:"id"`
 	Slug             string      `json:"slug"`
 	Title            string      `json:"title"`
+	Description      string      `json:"description"`
+	Tags             []string    `json:"tags"`
 	Kind             string      `json:"kind"`
 	OwnerID          string      `json:"ownerId"`
 	Access           AccessLevel `json:"access"`
@@ -76,6 +78,13 @@ type Artifact struct {
 }
 
 func (a *Artifact) HasPassword() bool { return a.PasswordHash != "" }
+
+// Tag is one of the labels admins define for finding artifacts.
+type Tag struct {
+	Name      string    `json:"name"`
+	Artifacts int       `json:"artifacts"`
+	CreatedAt time.Time `json:"createdAt"`
+}
 
 // Manifest maps a served path (no leading slash) to the sha256 of its blob.
 type Manifest map[string]string

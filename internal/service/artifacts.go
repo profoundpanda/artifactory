@@ -147,6 +147,7 @@ func notVisible(p access.Principal) error {
 type ListFilter struct {
 	Mine    bool
 	Query   string
+	Tags    []string
 	Deleted bool
 }
 
@@ -154,7 +155,7 @@ func (s *Artifacts) List(ctx context.Context, p access.Principal, f ListFilter) 
 	if !p.Authenticated() {
 		return nil, domain.ErrUnauthorized
 	}
-	filter := store.ArtifactFilter{Search: f.Query, OnlyDeleted: f.Deleted}
+	filter := store.ArtifactFilter{Search: f.Query, Tags: f.Tags, OnlyDeleted: f.Deleted}
 	if f.Mine {
 		filter.OwnerID = p.UserID()
 	}
@@ -235,6 +236,8 @@ func (s *Artifacts) Upload(ctx context.Context, p access.Principal, hash string,
 type PublishInput struct {
 	Artifact        string             `json:"artifact,omitempty"`
 	Title           string             `json:"title,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	Tags            []string           `json:"tags,omitempty"`
 	Slug            string             `json:"slug,omitempty"`
 	Kind            string             `json:"kind,omitempty"`
 	Mode            PublishMode        `json:"mode,omitempty"`
@@ -276,8 +279,16 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 		if !s.policy.Can(p, access.Write, a) {
 			return nil, domain.NewError(domain.ErrForbidden, "you can view this artifact but not publish to it")
 		}
+		if (in.Description != "" || in.Tags != nil) && !s.policy.Can(p, access.Manage, a) {
+			return nil, domain.NewError(domain.ErrForbidden, "only the owner or an administrator can change this artifact's description or tags")
+		}
 		existing = a
 	}
+	description, err := normalizeDescription(in.Description)
+	if err != nil {
+		return nil, err
+	}
+	in.Description = description
 
 	files, err := s.prepareFiles(ctx, in.Files)
 	if err != nil {
@@ -306,6 +317,12 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 	var result *PublishResult
 	err = s.store.WithTx(ctx, func(tx store.Store) error {
 		var err error
+		var tags []string
+		if in.Tags != nil {
+			if tags, err = resolveTags(ctx, tx, in.Tags); err != nil {
+				return err
+			}
+		}
 		if existing == nil {
 			result, err = s.create(ctx, tx, p, in, title, kind.Name(), manifest, built.DataConfig)
 		} else {
@@ -313,6 +330,19 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 		}
 		if err != nil {
 			return err
+		}
+		if in.Description != "" && existing != nil {
+			a := &result.Artifact.Artifact
+			a.Description = in.Description
+			if err := tx.UpdateArtifact(ctx, a); err != nil {
+				return err
+			}
+		}
+		if tags != nil {
+			if err := tx.SetArtifactTags(ctx, result.Artifact.ID, tags); err != nil {
+				return err
+			}
+			result.Artifact.Tags = tags
 		}
 		return tx.AddBlobRefs(ctx, result.Artifact.ID, refs)
 	})
@@ -356,7 +386,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 	}
 
 	now := time.Now()
-	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, CreatedAt: now, UpdatedAt: now}
+	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Description: in.Description, Tags: []string{}, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, CreatedAt: now, UpdatedAt: now}
 	v := &domain.Version{ID: newID(), ArtifactID: a.ID, Number: 1, Kind: kind, Manifest: manifest, DataConfig: dataConfig, Message: in.Message, CreatedBy: p.UserID(), CreatedAt: now, UpdatedAt: now}
 	if err := tx.CreateArtifact(ctx, a); err != nil {
 		return nil, err
@@ -448,11 +478,13 @@ func defaultTitle(files []artifact.File) string {
 }
 
 type ArtifactPatch struct {
-	Title    *string             `json:"title,omitempty"`
-	Slug     *string             `json:"slug,omitempty"`
-	Access   *domain.AccessLevel `json:"access,omitempty"`
-	Password *string             `json:"password,omitempty"`
-	OwnerID  *string             `json:"ownerId,omitempty"`
+	Title       *string             `json:"title,omitempty"`
+	Description *string             `json:"description,omitempty"`
+	Tags        *[]string           `json:"tags,omitempty"`
+	Slug        *string             `json:"slug,omitempty"`
+	Access      *domain.AccessLevel `json:"access,omitempty"`
+	Password    *string             `json:"password,omitempty"`
+	OwnerID     *string             `json:"ownerId,omitempty"`
 }
 
 func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, patch ArtifactPatch) (*ArtifactView, error) {
@@ -473,6 +505,23 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 			if t := strings.TrimSpace(*patch.Title); t != "" {
 				a.Title = t
 			}
+		}
+		if patch.Description != nil {
+			d, err := normalizeDescription(*patch.Description)
+			if err != nil {
+				return err
+			}
+			a.Description = d
+		}
+		if patch.Tags != nil {
+			tags, err := resolveTags(ctx, tx, *patch.Tags)
+			if err != nil {
+				return err
+			}
+			if err := tx.SetArtifactTags(ctx, a.ID, tags); err != nil {
+				return err
+			}
+			a.Tags = tags
 		}
 		if patch.Slug != nil && *patch.Slug != a.Slug {
 			if err := ValidateSlug(*patch.Slug); err != nil {
@@ -529,6 +578,9 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 	}
 	if patch.OwnerID != nil {
 		detail["ownerId"] = *patch.OwnerID
+	}
+	if patch.Tags != nil {
+		detail["tags"] = a.Tags
 	}
 	s.audit.Record(ctx, p.User, "artifact.update", "artifact", a.ID, detail)
 	return s.view(ctx, p, a, nil), nil

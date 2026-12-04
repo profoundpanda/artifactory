@@ -50,7 +50,7 @@ docs/                  reference documentation
 make web     # build the dashboard into web/dist (needed before go build for a usable UI)
 make runtime # build the browser runtime into jsruntime/dist (needed for React artifacts and viewers)
 make test    # go test ./...
-make lint    # go vet + web typecheck
+make lint    # go vet, web typecheck and Biome (cd web && npm run format to fix)
 make dev     # run locally at http://localhost:8080 with the development sign-in provider
 make docker  # build the container image
 ```

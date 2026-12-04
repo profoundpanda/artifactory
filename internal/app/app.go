@@ -134,6 +134,7 @@ func (a *App) init(ctx context.Context) error {
 	})
 
 	keys := service.NewKeys(st, audit)
+	tags := service.NewTags(st, audit)
 	bearer := auth.NewBearer(st)
 	activity := service.NewActivity()
 	if a.uploads, err = service.NewUploads(filepath.Join(a.cfg.DataDir, "tmp", "uploads"), a.artifacts, signer, a.cfg.URL); err != nil {
@@ -142,6 +143,7 @@ func (a *App) init(ctx context.Context) error {
 	oauthServer := oauth.New(st, a.cfg.BaseURL.String(), a.cfg.URL("/mcp"), audit)
 	mcp := mcpserver.New(mcpserver.Deps{
 		Artifacts:           a.artifacts,
+		Tags:                tags,
 		Uploads:             a.uploads,
 		Bearer:              bearer,
 		Data:                a.data,
@@ -173,6 +175,7 @@ func (a *App) init(ctx context.Context) error {
 		Audit:     audit,
 		Setup:     service.NewSetup(a.cfg, a.accounts, a.settings),
 		Artifacts: a.artifacts,
+		Tags:      tags,
 		Keys:      keys,
 		CLILogins: service.NewCLILogins(keys),
 		Uploads:   a.uploads,

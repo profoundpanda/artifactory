@@ -15,18 +15,20 @@ import (
 )
 
 type PublishOptions struct {
-	Title    string `json:"title,omitempty" jsonschema:"human-friendly title; also used to derive the link name for new artifacts"`
-	Artifact string `json:"artifact,omitempty" jsonschema:"slug or id of an existing artifact to update; omit to create a new artifact"`
-	Mode     string `json:"mode,omitempty" jsonschema:"when updating: new (default, adds a version) or overwrite (replaces the current version)"`
-	Access   string `json:"access,omitempty" jsonschema:"for new artifacts: private, internal_view (default), internal_write, public_password or public"`
-	Password string `json:"password,omitempty" jsonschema:"required when access is public_password"`
-	Message  string `json:"message,omitempty" jsonschema:"short note describing this version"`
-	Kind     string `json:"kind,omitempty" jsonschema:"force an artifact kind (site, html, react, markdown, pdf, sheet, slides, image); normally detected"`
+	Title       string   `json:"title,omitempty" jsonschema:"human-friendly title; also used to derive the link name for new artifacts"`
+	Description string   `json:"description,omitempty" jsonschema:"one sentence saying what this is and who it is for, used in search; up to 300 characters"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"tags from list_tags that fit, usually one to three; only existing tags are accepted"`
+	Artifact    string   `json:"artifact,omitempty" jsonschema:"slug or id of an existing artifact to update; omit to create a new artifact"`
+	Mode        string   `json:"mode,omitempty" jsonschema:"when updating: new (default, adds a version) or overwrite (replaces the current version)"`
+	Access      string   `json:"access,omitempty" jsonschema:"for new artifacts: private, internal_view (default), internal_write, public_password or public"`
+	Password    string   `json:"password,omitempty" jsonschema:"required when access is public_password"`
+	Message     string   `json:"message,omitempty" jsonschema:"short note describing this version"`
+	Kind        string   `json:"kind,omitempty" jsonschema:"force an artifact kind (site, html, react, markdown, pdf, sheet, slides, image); normally detected"`
 }
 
 func (o PublishOptions) input() service.PublishInput {
 	return service.PublishInput{
-		Title: o.Title, Artifact: o.Artifact, Mode: service.PublishMode(o.Mode), Access: domain.AccessLevel(o.Access),
+		Title: o.Title, Description: o.Description, Tags: o.Tags, Artifact: o.Artifact, Mode: service.PublishMode(o.Mode), Access: domain.AccessLevel(o.Access),
 		Password: o.Password, Message: o.Message, Kind: o.Kind,
 	}
 }
@@ -94,9 +96,20 @@ func (s *Server) register(srv *mcp.Server) {
 	add(s, srv, &mcp.Tool{
 		Name:        "list_artifacts",
 		Title:       "List artifacts",
-		Description: "List artifacts the person can see, newest first.",
+		Description: "List artifacts the person can see, newest first. Filter by words or tags to find one.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, s.listArtifacts)
+	add(s, srv, &mcp.Tool{
+		Name:        "list_tags",
+		Title:       "List tags",
+		Description: "List the tags administrators have set up for this organisation. Call it before publishing, to choose tags.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, s.listTags)
+	add(s, srv, &mcp.Tool{
+		Name:        "update_details",
+		Title:       "Update details",
+		Description: "Change an artifact's title, description or tags without publishing a new version. Owner or admin only.",
+	}, s.updateDetails)
 	add(s, srv, &mcp.Tool{
 		Name:        "get_artifact",
 		Title:       "Get artifact",
@@ -251,20 +264,23 @@ func (s *Server) createUploadLink(ctx context.Context, p access.Principal, args 
 }
 
 type ListArgs struct {
-	Query string `json:"query,omitempty" jsonschema:"filter by title or slug"`
-	Mine  bool   `json:"mine,omitempty" jsonschema:"only artifacts the person owns"`
+	Query string   `json:"query,omitempty" jsonschema:"words to find in the title, link name, description, tags or owner"`
+	Tags  []string `json:"tags,omitempty" jsonschema:"only artifacts that have all of these tags"`
+	Mine  bool     `json:"mine,omitempty" jsonschema:"only artifacts the person owns"`
 }
 
 type ArtifactSummary struct {
-	Title     string    `json:"title"`
-	Slug      string    `json:"slug"`
-	URL       string    `json:"url"`
-	Kind      string    `json:"kind"`
-	Access    string    `json:"access"`
-	Version   int       `json:"version"`
-	Owner     string    `json:"owner,omitempty"`
-	UpdatedAt time.Time `json:"updatedAt"`
-	CanWrite  bool      `json:"canWrite"`
+	Title       string    `json:"title"`
+	Description string    `json:"description,omitempty"`
+	Tags        []string  `json:"tags,omitempty"`
+	Slug        string    `json:"slug"`
+	URL         string    `json:"url"`
+	Kind        string    `json:"kind"`
+	Access      string    `json:"access"`
+	Version     int       `json:"version"`
+	Owner       string    `json:"owner,omitempty"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	CanWrite    bool      `json:"canWrite"`
 }
 
 type ListOut struct {
@@ -272,7 +288,7 @@ type ListOut struct {
 }
 
 func summarize(a *service.ArtifactView) ArtifactSummary {
-	s := ArtifactSummary{Title: a.Title, Slug: a.Slug, URL: a.URL, Kind: a.Kind, Access: string(a.Access), Version: a.CurrentVersion, UpdatedAt: a.UpdatedAt, CanWrite: a.Permissions.CanWrite}
+	s := ArtifactSummary{Title: a.Title, Description: a.Description, Tags: a.Tags, Slug: a.Slug, URL: a.URL, Kind: a.Kind, Access: string(a.Access), Version: a.CurrentVersion, UpdatedAt: a.UpdatedAt, CanWrite: a.Permissions.CanWrite}
 	if a.Owner != nil {
 		s.Owner = a.Owner.Email
 	}
@@ -280,7 +296,7 @@ func summarize(a *service.ArtifactView) ArtifactSummary {
 }
 
 func (s *Server) listArtifacts(ctx context.Context, p access.Principal, args ListArgs) (ListOut, error) {
-	list, err := s.Artifacts.List(ctx, p, service.ListFilter{Query: args.Query, Mine: args.Mine})
+	list, err := s.Artifacts.List(ctx, p, service.ListFilter{Query: args.Query, Tags: args.Tags, Mine: args.Mine})
 	if err != nil {
 		return ListOut{}, err
 	}
@@ -335,6 +351,41 @@ type SetAccessArgs struct {
 	Artifact string `json:"artifact" jsonschema:"slug or id"`
 	Access   string `json:"access" jsonschema:"private, internal_view, internal_write, public_password or public"`
 	Password string `json:"password,omitempty" jsonschema:"required for public_password unless one is already set"`
+}
+
+type ListTagsOut struct {
+	Tags []string `json:"tags"`
+	Note string   `json:"note,omitempty"`
+}
+
+func (s *Server) listTags(ctx context.Context, p access.Principal, _ struct{}) (ListTagsOut, error) {
+	tags, err := s.Tags.List(ctx, p.User)
+	if err != nil {
+		return ListTagsOut{}, err
+	}
+	out := ListTagsOut{Tags: []string{}}
+	for _, t := range tags {
+		out.Tags = append(out.Tags, t.Name)
+	}
+	if len(out.Tags) == 0 {
+		out.Note = "No tags are set up yet. Publish without tags; an administrator can add them in Admin → Tags."
+	}
+	return out, nil
+}
+
+type UpdateDetailsArgs struct {
+	Artifact    string    `json:"artifact" jsonschema:"slug or id"`
+	Title       *string   `json:"title,omitempty" jsonschema:"new title"`
+	Description *string   `json:"description,omitempty" jsonschema:"new one-sentence description"`
+	Tags        *[]string `json:"tags,omitempty" jsonschema:"the complete new set of tags, from list_tags"`
+}
+
+func (s *Server) updateDetails(ctx context.Context, p access.Principal, args UpdateDetailsArgs) (ArtifactSummary, error) {
+	a, err := s.Artifacts.Update(ctx, p, args.Artifact, service.ArtifactPatch{Title: args.Title, Description: args.Description, Tags: args.Tags})
+	if err != nil {
+		return ArtifactSummary{}, err
+	}
+	return summarize(a), nil
 }
 
 func (s *Server) setAccess(ctx context.Context, p access.Principal, args SetAccessArgs) (ArtifactSummary, error) {

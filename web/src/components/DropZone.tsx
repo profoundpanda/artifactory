@@ -10,6 +10,7 @@ export function DropZone({ files, onFiles }: { files: LocalFile[]; onFiles: (fil
   const total = files.reduce((n, f) => n + f.file.size, 0)
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a drop target for the mouse; the buttons inside choose files from the keyboard
     <div
       onDragOver={(e) => {
         e.preventDefault()

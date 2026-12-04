@@ -62,7 +62,11 @@ export function SetupPage() {
               <ul className="space-y-2">
                 {status.checks.map((c) => (
                   <li key={c.id} className="flex gap-2 text-sm">
-                    {c.ok ? <CheckCircle2 size={18} className="shrink-0 text-accent" /> : <CircleAlert size={18} className={`shrink-0 ${c.blocker ? 'text-red-600' : 'text-amber-500'}`} />}
+                    {c.ok ? (
+                      <CheckCircle2 size={18} className="shrink-0 text-accent" />
+                    ) : (
+                      <CircleAlert size={18} className={`shrink-0 ${c.blocker ? 'text-red-600' : 'text-amber-500'}`} />
+                    )}
                     <div className="min-w-0">
                       <div>{c.label}</div>
                       {c.detail && <div className="break-all text-xs text-zinc-500">{c.detail}</div>}
@@ -80,11 +84,13 @@ export function SetupPage() {
               ) : (
                 <>
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    In Google Cloud Console → APIs &amp; Services → Credentials, create an OAuth client ID of type <em>Web application</em> with this authorised redirect URI:
+                    In Google Cloud Console → APIs &amp; Services → Credentials, create an OAuth client ID of type <em>Web application</em> with this authorised
+                    redirect URI:
                   </p>
                   <CopyLine value={status.redirectUri} />
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    Put its ID and secret in the server's environment as <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_ID</code> and <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_SECRET</code>, then restart Postview and reload this page.
+                    Put its ID and secret in the server's environment as <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_ID</code> and{' '}
+                    <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_SECRET</code>, then restart Postview and reload this page.
                   </p>
                 </>
               )}
@@ -92,7 +98,11 @@ export function SetupPage() {
 
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">3. Who can sign in</h2>
-              <Field label="Email domains that can join without an invite" hint="Comma-separated, for example acme.com. Leave empty to admit invited people only." htmlFor="domains">
+              <Field
+                label="Email domains that can join without an invite"
+                hint="Comma-separated, for example acme.com. Leave empty to admit invited people only."
+                htmlFor="domains"
+              >
                 <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
               </Field>
               <Button variant="secondary" onClick={save} disabled={saving}>
@@ -105,7 +115,12 @@ export function SetupPage() {
               {blocked && <p className="text-sm text-red-700">Fix the items marked in red first.</p>}
               <div className="space-y-2">
                 {session?.providers.map((p) => (
-                  <LinkButton key={p.id} href={`${p.startUrl}?setup=${encodeURIComponent(token)}&next=/admin`} variant={p.id === 'google' ? 'primary' : 'secondary'} className="w-full">
+                  <LinkButton
+                    key={p.id}
+                    href={`${p.startUrl}?setup=${encodeURIComponent(token)}&next=/admin`}
+                    variant={p.id === 'google' ? 'primary' : 'secondary'}
+                    className="w-full"
+                  >
                     Sign in with {p.name}
                   </LinkButton>
                 ))}
@@ -125,6 +140,7 @@ export function CopyLine({ value }: { value: string }) {
     <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
       <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
       <button
+        type="button"
         className="shrink-0 rounded p-1 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
         aria-label="Copy"
         onClick={() => {
