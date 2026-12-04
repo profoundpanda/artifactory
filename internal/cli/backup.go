@@ -51,7 +51,7 @@ func backupCmd() *cobra.Command {
 			if to != "" {
 				target, err = parseTarget(to)
 			} else {
-				s, serr := settings.NewService(st, settings.Overrides{}).Get(ctx)
+				s, serr := settings.NewService(st, cfg.Secrets()).Get(ctx)
 				if serr != nil {
 					return serr
 				}

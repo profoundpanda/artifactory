@@ -12,9 +12,7 @@ interface Limits {
 }
 
 interface Settings {
-  google: { clientId: string }
-  googleSecretSet: boolean
-  googleFromEnv: boolean
+  googleConfigured: boolean
   allowedDomains: string[]
   defaultAccess: AccessLevel
   sessionDays: number
@@ -38,7 +36,6 @@ function Section({ title, description, children, onSave, saving }: { title: stri
 
 export function SettingsTab() {
   const [s, setS] = useState<Settings | null>(null)
-  const [secret, setSecret] = useState('')
   const [domains, setDomains] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [saving, setSaving] = useState(false)
@@ -60,7 +57,6 @@ export function SettingsTab() {
     try {
       const r = await api.patch<Settings>('/_api/admin/settings', patch)
       setS(r)
-      setSecret('')
       setSaved(section)
       setTimeout(() => setSaved(''), 2000)
     } catch (e) {
@@ -77,19 +73,10 @@ export function SettingsTab() {
     <div className="space-y-5">
       <ErrorBanner error={error} />
       {saved && <p className="text-sm text-accent">Saved {saved}.</p>}
-      <Section title="Sign-in" description="Who can sign in, and how." saving={saving} onSave={() => save('sign-in', { google: s.googleFromEnv ? undefined : { clientId: s.google.clientId, clientSecret: secret }, allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays })}>
-        {s.googleFromEnv ? (
-          <p className="text-sm text-zinc-500">Google credentials are set through environment variables.</p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Google client ID" htmlFor="gid">
-              <Input id="gid" value={s.google.clientId} onChange={(e) => setS({ ...s, google: { clientId: e.target.value } })} />
-            </Field>
-            <Field label="Google client secret" htmlFor="gsecret" hint={s.googleSecretSet ? 'Set. Leave empty to keep it.' : 'Not set.'}>
-              <Input id="gsecret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} />
-            </Field>
-          </div>
-        )}
+      <Section title="Sign-in" description="Who can sign in, and how." saving={saving} onSave={() => save('sign-in', { allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays })}>
+        <p className="text-sm text-zinc-500">
+          {s.googleConfigured ? 'Google sign-in is configured through environment variables.' : 'Google sign-in is not configured. Set POSTVIEW_GOOGLE_CLIENT_ID and POSTVIEW_GOOGLE_CLIENT_SECRET in the server environment and restart.'}
+        </p>
         <Field label="Email domains that can join without an invite" hint="Comma-separated. Leave empty to admit invited people only." htmlFor="domains">
           <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
         </Field>

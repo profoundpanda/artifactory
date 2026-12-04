@@ -13,8 +13,6 @@ export function SetupPage() {
   const { session } = useSession()
   const [status, setStatus] = useState<SetupStatus | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const [clientId, setClientId] = useState('')
-  const [clientSecret, setClientSecret] = useState('')
   const [domains, setDomains] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -36,12 +34,9 @@ export function SetupPage() {
     try {
       const s = await api.post<SetupStatus>('/_api/setup', {
         token,
-        googleClientId: clientId,
-        googleClientSecret: clientSecret,
         allowedDomains: domains.split(/[,\s]+/).filter(Boolean),
       })
       setStatus(s)
-      setClientSecret('')
     } catch (e) {
       setError(e)
     } finally {
@@ -80,7 +75,7 @@ export function SetupPage() {
 
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">2. Google sign-in</h2>
-              {status.googleFromEnv ? (
+              {status.googleConfigured ? (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">Configured through environment variables.</p>
               ) : (
                 <>
@@ -88,12 +83,9 @@ export function SetupPage() {
                     In Google Cloud Console → APIs &amp; Services → Credentials, create an OAuth client ID of type <em>Web application</em> with this authorised redirect URI:
                   </p>
                   <CopyLine value={status.redirectUri} />
-                  <Field label="Client ID" htmlFor="client-id">
-                    <Input id="client-id" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder={status.googleReady ? 'Saved; enter a new value to replace it' : ''} />
-                  </Field>
-                  <Field label="Client secret" htmlFor="client-secret">
-                    <Input id="client-secret" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
-                  </Field>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    Put its ID and secret in the server's environment as <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_ID</code> and <code className="font-mono text-xs">POSTVIEW_GOOGLE_CLIENT_SECRET</code>, then restart Postview and reload this page.
+                  </p>
                 </>
               )}
             </section>
@@ -117,7 +109,7 @@ export function SetupPage() {
                     Sign in with {p.name}
                   </LinkButton>
                 ))}
-                {!session?.providers.length && <p className="text-sm text-zinc-500">Save your Google credentials to continue.</p>}
+                {!session?.providers.length && <p className="text-sm text-zinc-500">Configure Google sign-in to continue.</p>}
               </div>
             </section>
           </>

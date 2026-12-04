@@ -25,12 +25,12 @@ type Check struct {
 }
 
 type SetupStatus struct {
-	Needed         bool     `json:"needed"`
-	Checks         []Check  `json:"checks"`
-	GoogleFromEnv  bool     `json:"googleFromEnv"`
-	GoogleReady    bool     `json:"googleReady"`
-	AllowedDomains []string `json:"allowedDomains"`
-	RedirectURI    string   `json:"redirectUri"`
+	Needed           bool     `json:"needed"`
+	Checks           []Check  `json:"checks"`
+	GoogleConfigured bool     `json:"googleConfigured"`
+	GoogleReady      bool     `json:"googleReady"`
+	AllowedDomains   []string `json:"allowedDomains"`
+	RedirectURI      string   `json:"redirectUri"`
 }
 
 type Setup struct {
@@ -60,20 +60,18 @@ func (s *Setup) Status(ctx context.Context, token string) (*SetupStatus, error) 
 		return nil, err
 	}
 	return &SetupStatus{
-		Needed:         true,
-		Checks:         s.runChecks(ctx, cfg),
-		GoogleFromEnv:  s.settings.GoogleFromEnv(),
-		GoogleReady:    cfg.Google.Configured() || s.cfg.DevLogin,
-		AllowedDomains: cfg.AllowedDomains,
-		RedirectURI:    s.cfg.URL("/auth/google/callback"),
+		Needed:           true,
+		Checks:           s.runChecks(ctx, cfg),
+		GoogleConfigured: cfg.Google.Configured(),
+		GoogleReady:      cfg.Google.Configured() || s.cfg.DevLogin,
+		AllowedDomains:   cfg.AllowedDomains,
+		RedirectURI:      s.cfg.URL("/auth/google/callback"),
 	}, nil
 }
 
 type SetupInput struct {
-	Token              string   `json:"token"`
-	GoogleClientID     string   `json:"googleClientId"`
-	GoogleClientSecret string   `json:"googleClientSecret"`
-	AllowedDomains     []string `json:"allowedDomains"`
+	Token          string   `json:"token"`
+	AllowedDomains []string `json:"allowedDomains"`
 }
 
 func (s *Setup) Save(ctx context.Context, in SetupInput) error {
@@ -81,12 +79,6 @@ func (s *Setup) Save(ctx context.Context, in SetupInput) error {
 		return err
 	}
 	_, err := s.settings.Update(ctx, func(st *settings.Settings) error {
-		if id := strings.TrimSpace(in.GoogleClientID); id != "" {
-			st.Google.ClientID = id
-		}
-		if secret := strings.TrimSpace(in.GoogleClientSecret); secret != "" {
-			st.Google.ClientSecret = secret
-		}
 		if in.AllowedDomains != nil {
 			domains, err := NormalizeDomains(in.AllowedDomains)
 			if err != nil {
@@ -119,6 +111,9 @@ func (s *Setup) runChecks(ctx context.Context, cfg settings.Settings) []Check {
 	checks = append(checks, s.checkURL(ctx, "base", "Dashboard address answers", s.cfg.URL("/healthz")))
 	checks = append(checks, s.checkURL(ctx, "content", "Artifact domain answers (wildcard DNS and TLS)", s.cfg.ContentOrigin(ProbeSlug)+"/healthz"))
 	google := Check{ID: "google", Label: "Google sign-in configured", OK: cfg.Google.Configured() || s.cfg.DevLogin, Blocker: !s.cfg.DevLogin}
+	if !google.OK {
+		google.Detail = "set POSTVIEW_GOOGLE_CLIENT_ID and POSTVIEW_GOOGLE_CLIENT_SECRET, then restart"
+	}
 	if s.cfg.DevLogin && !cfg.Google.Configured() {
 		google.Detail = "development sign-in is enabled, so Google is optional on this local instance"
 	}

@@ -67,13 +67,12 @@ func (s *Admin) Overview(ctx context.Context, actor *domain.User) (*Overview, er
 	return &Overview{Features: s.features, Users: users, Artifacts: len(live), Trashed: len(trashed), Disk: s.disk.Usage(), Backup: s.backups.Status(ctx), BackupsOn: cfg.Backup.Enabled}, nil
 }
 
-// SettingsView is settings as shown to admins: secrets are reported as set or
-// not, never returned.
+// SettingsView is settings as shown to admins. Secrets come from the
+// environment and are reported as set or not, never returned.
 type SettingsView struct {
 	settings.Settings
-	GoogleSecretSet bool `json:"googleSecretSet"`
-	GoogleFromEnv   bool `json:"googleFromEnv"`
-	BackupSecretSet bool `json:"backupSecretSet"`
+	GoogleConfigured bool `json:"googleConfigured"`
+	S3KeysSet        bool `json:"s3KeysSet"`
 }
 
 func (s *Admin) Settings(ctx context.Context, actor *domain.User) (*SettingsView, error) {
@@ -84,20 +83,16 @@ func (s *Admin) Settings(ctx context.Context, actor *domain.User) (*SettingsView
 	if err != nil {
 		return nil, err
 	}
-	return redact(cfg, s.settings.GoogleFromEnv()), nil
+	return view(cfg), nil
 }
 
-func redact(cfg settings.Settings, googleFromEnv bool) *SettingsView {
-	v := &SettingsView{Settings: cfg, GoogleSecretSet: cfg.Google.ClientSecret != "", GoogleFromEnv: googleFromEnv, BackupSecretSet: cfg.Backup.Target.SecretAccessKey != ""}
-	v.Google.ClientSecret = ""
-	v.Backup.Target.SecretAccessKey = ""
-	return v
+func view(cfg settings.Settings) *SettingsView {
+	t := cfg.Backup.Target
+	return &SettingsView{Settings: cfg, GoogleConfigured: cfg.Google.Configured(), S3KeysSet: t.AccessKeyID != "" && t.SecretAccessKey != ""}
 }
 
-// SettingsPatch updates only the sections that are present. Empty secrets keep
-// their current value.
+// SettingsPatch updates only the sections that are present.
 type SettingsPatch struct {
-	Google         *settings.Google    `json:"google,omitempty"`
 	AllowedDomains *[]string           `json:"allowedDomains,omitempty"`
 	DefaultAccess  *domain.AccessLevel `json:"defaultAccess,omitempty"`
 	SessionDays    *int                `json:"sessionDays,omitempty"`
@@ -110,12 +105,6 @@ func (s *Admin) UpdateSettings(ctx context.Context, actor *domain.User, p Settin
 		return nil, domain.ErrForbidden
 	}
 	cfg, err := s.settings.Update(ctx, func(cfg *settings.Settings) error {
-		if p.Google != nil {
-			cfg.Google.ClientID = p.Google.ClientID
-			if p.Google.ClientSecret != "" {
-				cfg.Google.ClientSecret = p.Google.ClientSecret
-			}
-		}
 		if p.AllowedDomains != nil {
 			domains, err := NormalizeDomains(*p.AllowedDomains)
 			if err != nil {
@@ -144,9 +133,7 @@ func (s *Admin) UpdateSettings(ctx context.Context, actor *domain.User, p Settin
 		}
 		if p.Backup != nil {
 			b := *p.Backup
-			if b.Target.SecretAccessKey == "" {
-				b.Target.SecretAccessKey = cfg.Backup.Target.SecretAccessKey
-			}
+			b.Target.AccessKeyID, b.Target.SecretAccessKey = cfg.Backup.Target.AccessKeyID, cfg.Backup.Target.SecretAccessKey
 			if b.IntervalHours < 1 || b.Retain < 1 {
 				return domain.NewError(domain.ErrInvalid, "backup interval and retention must be at least 1")
 			}
@@ -161,14 +148,14 @@ func (s *Admin) UpdateSettings(ctx context.Context, actor *domain.User, p Settin
 		return nil, err
 	}
 	sections := []string{}
-	for name, set := range map[string]bool{"google": p.Google != nil, "allowedDomains": p.AllowedDomains != nil, "defaultAccess": p.DefaultAccess != nil, "sessionDays": p.SessionDays != nil, "limits": p.Limits != nil, "backup": p.Backup != nil} {
+	for name, set := range map[string]bool{"allowedDomains": p.AllowedDomains != nil, "defaultAccess": p.DefaultAccess != nil, "sessionDays": p.SessionDays != nil, "limits": p.Limits != nil, "backup": p.Backup != nil} {
 		if set {
 			sections = append(sections, name)
 		}
 	}
 	slices.Sort(sections)
 	s.audit.Record(ctx, actor, "settings.update", "settings", "", map[string]any{"sections": sections})
-	return redact(cfg, s.settings.GoogleFromEnv()), nil
+	return view(cfg), nil
 }
 
 type ArtifactUsage struct {

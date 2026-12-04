@@ -16,7 +16,10 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    env_file: .env
+    environment:
+      POSTVIEW_BASE_HOST: ${POSTVIEW_BASE_HOST}
+      POSTVIEW_CONTENT_DOMAIN: ${POSTVIEW_CONTENT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

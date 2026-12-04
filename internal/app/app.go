@@ -95,7 +95,7 @@ func (a *App) init(ctx context.Context) error {
 		return err
 	}
 
-	a.settings = settings.NewService(st, settings.Overrides{Google: settings.Google{ClientID: a.cfg.GoogleClientID, ClientSecret: a.cfg.GoogleClientSecret}})
+	a.settings = settings.NewService(st, a.cfg.Secrets())
 	signer := auth.NewSigner(secret)
 	cookies := auth.Cookies{Secure: a.cfg.Secure()}
 	sessions := auth.NewSessions(st, cookies, a.sessionTTL)
