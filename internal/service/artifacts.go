@@ -464,6 +464,11 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 		return nil, domain.NewError(domain.ErrForbidden, "only the owner or an administrator can change this artifact's settings")
 	}
 	err = s.store.WithTx(ctx, func(tx store.Store) error {
+		cur, err := s.reloadForManage(ctx, tx, p, a.ID)
+		if err != nil {
+			return err
+		}
+		a = cur
 		if patch.Title != nil {
 			if t := strings.TrimSpace(*patch.Title); t != "" {
 				a.Title = t
@@ -618,11 +623,11 @@ func (s *Artifacts) republish(ctx context.Context, p access.Principal, a *domain
 	return result, nil
 }
 
-func (s *Artifacts) Trash(ctx context.Context, p access.Principal, ref string) error {
+func (s *Artifacts) Archive(ctx context.Context, p access.Principal, ref string) error {
 	return s.setDeleted(ctx, p, ref, true)
 }
 
-func (s *Artifacts) Untrash(ctx context.Context, p access.Principal, ref string) error {
+func (s *Artifacts) Unarchive(ctx context.Context, p access.Principal, ref string) error {
 	return s.setDeleted(ctx, p, ref, false)
 }
 
@@ -634,61 +639,40 @@ func (s *Artifacts) setDeleted(ctx context.Context, p access.Principal, ref stri
 	if !s.policy.Can(p, access.Manage, a) {
 		return domain.ErrForbidden
 	}
-	if deleted {
-		now := time.Now()
-		a.DeletedAt = &now
-	} else {
-		a.DeletedAt = nil
-	}
-	if err := s.store.UpdateArtifact(ctx, a); err != nil {
+	err = s.store.WithTx(ctx, func(tx store.Store) error {
+		cur, err := s.reloadForManage(ctx, tx, p, a.ID)
+		if err != nil {
+			return err
+		}
+		a = cur
+		if deleted {
+			now := time.Now()
+			a.DeletedAt = &now
+		} else {
+			a.DeletedAt = nil
+		}
+		return tx.UpdateArtifact(ctx, a)
+	})
+	if err != nil {
 		return err
 	}
-	action := "artifact.restore_from_trash"
+	action := "artifact.unarchive"
 	if deleted {
-		action = "artifact.trash"
+		action = "artifact.archive"
 	}
 	s.audit.Record(ctx, p.User, action, "artifact", a.ID, map[string]string{"slug": a.Slug})
 	return nil
 }
 
-// Purge permanently deletes a trashed artifact and its data. Unreferenced blobs
-// are reclaimed later by the blob collector.
-func (s *Artifacts) Purge(ctx context.Context, p access.Principal, ref string) error {
-	a, err := s.Find(ctx, ref)
+// reloadForManage re-reads the artifact inside tx so a settings change writes
+// over the current row, not a copy read before a concurrent publish.
+func (s *Artifacts) reloadForManage(ctx context.Context, tx store.Store, p access.Principal, id string) (*domain.Artifact, error) {
+	a, err := tx.GetArtifact(ctx, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !s.policy.Can(p, access.Manage, a) {
-		return domain.ErrForbidden
+		return nil, domain.ErrForbidden
 	}
-	if a.DeletedAt == nil {
-		return domain.NewError(domain.ErrInvalid, "move the artifact to the trash before deleting it permanently")
-	}
-	return s.purge(ctx, p.User, a)
-}
-
-func (s *Artifacts) purge(ctx context.Context, actor *domain.User, a *domain.Artifact) error {
-	if s.data != nil {
-		if err := s.data.Delete(ctx, a.ID); err != nil {
-			return err
-		}
-	}
-	if err := s.store.DeleteArtifact(ctx, a.ID); err != nil {
-		return err
-	}
-	s.audit.Record(ctx, actor, "artifact.purge", "artifact", a.ID, map[string]string{"slug": a.Slug})
-	return nil
-}
-
-// PurgeTrash permanently removes artifacts trashed before cutoff.
-func (s *Artifacts) PurgeTrash(ctx context.Context, cutoff time.Time) error {
-	list, err := s.store.ListArtifacts(ctx, store.ArtifactFilter{OnlyDeleted: true, DeletedBefore: &cutoff})
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for i := range list {
-		errs = append(errs, s.purge(ctx, nil, &list[i]))
-	}
-	return errors.Join(errs...)
+	return a, nil
 }

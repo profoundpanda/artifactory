@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -74,12 +75,16 @@ func Load(getenv Getenv) (*Config, error) {
 	}
 
 	devLogin, _ := strconv.ParseBool(get("DEV_LOGIN", "false"))
+	defaultListen := ":8080"
+	if devLogin {
+		defaultListen = "127.0.0.1:8080"
+	}
 
 	cfg := &Config{
 		BaseURL:            base,
 		ContentDomain:      strings.ToLower(contentDomain),
 		DataDir:            get("DATA_DIR", "./data"),
-		ListenAddr:         get("LISTEN", ":8080"),
+		ListenAddr:         get("LISTEN", defaultListen),
 		InternalListenAddr: get("INTERNAL_LISTEN", ""),
 		Secret:             get("SECRET", ""),
 		DevLogin:           devLogin,
@@ -90,6 +95,11 @@ func Load(getenv Getenv) (*Config, error) {
 	if cfg.DevLogin && !cfg.IsLocal() {
 		return nil, fmt.Errorf("POSTVIEW_DEV_LOGIN is only allowed when POSTVIEW_BASE_URL is a localhost address")
 	}
+	// The base URL alone isn't enough: the server routes on the Host header, so a
+	// listener on all interfaces would let anyone on the network sign in as anyone.
+	if cfg.DevLogin && !loopbackAddr(cfg.ListenAddr) {
+		return nil, fmt.Errorf("POSTVIEW_DEV_LOGIN needs POSTVIEW_LISTEN on a loopback address such as 127.0.0.1:8080, got %q", cfg.ListenAddr)
+	}
 	return cfg, nil
 }
 
@@ -98,4 +108,16 @@ func defaultContentDomain(base *url.URL) string {
 		return "localhost:" + port
 	}
 	return "localhost"
+}
+
+func loopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

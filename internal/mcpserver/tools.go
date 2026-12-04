@@ -114,11 +114,11 @@ func (s *Server) register(srv *mcp.Server) {
 		Description: "Publish an earlier version again as the newest version.",
 	}, s.restoreVersion)
 	add(s, srv, &mcp.Tool{
-		Name:        "delete_artifact",
-		Title:       "Delete artifact",
-		Description: "Move an artifact to the trash. It can be restored from the dashboard for 7 days.",
+		Name:        "archive_artifact",
+		Title:       "Archive artifact",
+		Description: "Archive an artifact. Its link stops working until someone restores it from the dashboard. Nothing is deleted.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(true)},
-	}, s.deleteArtifact)
+	}, s.archiveArtifact)
 	add(s, srv, &mcp.Tool{
 		Name:        "get_app_data",
 		Title:       "Get app data",
@@ -368,11 +368,11 @@ type Done struct {
 	Message string `json:"message"`
 }
 
-func (s *Server) deleteArtifact(ctx context.Context, p access.Principal, args ArtifactRef) (Done, error) {
-	if err := s.Artifacts.Trash(ctx, p, args.Artifact); err != nil {
+func (s *Server) archiveArtifact(ctx context.Context, p access.Principal, args ArtifactRef) (Done, error) {
+	if err := s.Artifacts.Archive(ctx, p, args.Artifact); err != nil {
 		return Done{}, err
 	}
-	return Done{OK: true, Message: "Moved to the trash. It can be restored from the dashboard for 7 days."}, nil
+	return Done{OK: true, Message: "Archived. It can be restored from the dashboard at any time."}, nil
 }
 
 type AppDataArgs struct {

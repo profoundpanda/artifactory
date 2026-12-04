@@ -48,6 +48,19 @@ func (b *Bearer) Authenticate(r *http.Request) (*domain.User, error) {
 	return cred.User, nil
 }
 
+// APIKeysOnly authenticates API keys and refuses OAuth access tokens. Those are
+// issued to assistants for /mcp; accepted elsewhere, an assistant could mint
+// itself a permanent API key or use the admin endpoints.
+func (b *Bearer) APIKeysOnly() Authenticator {
+	return AuthenticatorFunc(func(r *http.Request) (*domain.User, error) {
+		token, ok := BearerToken(r)
+		if ok && !strings.HasPrefix(token, APIKeyPrefix) {
+			return nil, domain.NewError(domain.ErrUnauthorized, "this token only works on the MCP endpoint; use an API key or sign in")
+		}
+		return b.Authenticate(r)
+	})
+}
+
 func BearerToken(r *http.Request) (string, bool) {
 	h := r.Header.Get("Authorization")
 	token, ok := strings.CutPrefix(h, "Bearer ")

@@ -53,7 +53,7 @@ export function OverviewTab() {
       ))}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Members" value={o.users} />
-        <Stat label="Artifacts" value={o.artifacts} hint={o.trashed ? `${o.trashed} in the trash` : undefined} />
+        <Stat label="Artifacts" value={o.artifacts} hint={o.trashed ? `${o.trashed} archived` : undefined} />
         <Stat label="Disk used" value={`${usedPct}%`} hint={o.disk.total ? `${bytes(o.disk.free)} free of ${bytes(o.disk.total)}` : undefined} />
         <Stat label="Last backup" value={o.backup.lastRun ? relativeTime(o.backup.lastRun) : 'never'} hint={o.backup.running ? 'running now' : o.backup.lastRun ? (o.backup.ok ? 'succeeded' : 'failed') : undefined} />
       </div>

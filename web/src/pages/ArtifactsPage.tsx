@@ -54,7 +54,7 @@ export function ArtifactsPage() {
               onClick={() => setScope(s)}
               className={`rounded px-3 py-1 ${scope === s ? 'bg-zinc-100 font-medium dark:bg-zinc-800' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
             >
-              {s === 'all' ? 'All' : s === 'mine' ? 'Mine' : 'Trash'}
+              {s === 'all' ? 'All' : s === 'mine' ? 'Mine' : 'Archived'}
             </button>
           ))}
         </div>
@@ -67,7 +67,7 @@ export function ArtifactsPage() {
       {!artifacts ? (
         <Spinner />
       ) : artifacts.length === 0 ? (
-        <Empty title={scope === 'trash' ? 'The trash is empty' : 'Nothing published yet'}>
+        <Empty title={scope === 'trash' ? 'Nothing is archived' : 'Nothing published yet'}>
           {scope !== 'trash' && (
             <>
               Ask your assistant to publish something, or <button className="text-accent hover:underline" onClick={() => setPublishing(true)}>upload a file</button>.

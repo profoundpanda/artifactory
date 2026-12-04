@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -127,5 +129,48 @@ func TestPublishRejectsMissingBlob(t *testing.T) {
 	_, err := f.svc.Publish(f.ctx, f.owner, PublishInput{Files: []artifact.File{{Path: "a.html", Hash: strings.Repeat("a", 64)}}})
 	if !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestSettingsSaveDoesNotRevertConcurrentPublish(t *testing.T) {
+	f := newFixture(t)
+	file := f.upload(t, "index.html", "<h1>hi</h1>")
+	res, err := f.svc.Publish(f.ctx, f.owner, PublishInput{Title: "Race", Files: []artifact.File{file}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Artifact.ID
+
+	const rounds = 20
+	errs := make(chan error, 2*rounds)
+	var wg sync.WaitGroup
+	for i := range rounds {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, err := f.svc.Publish(f.ctx, f.owner, PublishInput{Artifact: id, Mode: ModeNew, Files: []artifact.File{file}})
+			errs <- err
+		}()
+		go func() {
+			defer wg.Done()
+			title := fmt.Sprintf("Race %d", i)
+			_, err := f.svc.Update(f.ctx, f.owner, id, ArtifactPatch{Title: &title})
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a, err := f.svc.Find(f.ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.CurrentVersion != rounds+1 {
+		t.Fatalf("current version is %d, want %d: a settings save overwrote a newer publish", a.CurrentVersion, rounds+1)
 	}
 }

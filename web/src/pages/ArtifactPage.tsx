@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ExternalLink, History, Settings, Trash2, Upload, Undo2 } from 'lucide-react'
+import { Archive, ArrowLeft, ExternalLink, History, Settings, Upload, Undo2 } from 'lucide-react'
 import { AccessFields } from '../components/AccessFields'
 import { DataPanel } from '../components/DataPanel'
 import { KindIcon, kindLabels } from '../components/KindIcon'
@@ -67,19 +67,9 @@ export function ArtifactPage() {
         <div className="flex flex-wrap gap-2">
           {a.deletedAt ? (
             a.permissions.canManage && (
-              <>
-                <Button variant="secondary" onClick={() => run(() => api.post(`/_api/artifacts/${a.id}/untrash`))}>
-                  <Undo2 size={16} /> Restore
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${a.title}" and all its data permanently?`)) run(() => api.del(`/_api/artifacts/${a.id}/purge`)).then(() => navigate('/'))
-                  }}
-                >
-                  Delete forever
-                </Button>
-              </>
+              <Button variant="secondary" onClick={() => run(() => api.post(`/_api/artifacts/${a.id}/untrash`))}>
+                <Undo2 size={16} /> Restore
+              </Button>
             )
           ) : (
             <>
@@ -102,7 +92,7 @@ export function ArtifactPage() {
       </div>
 
       <ErrorBanner error={error} />
-      {a.deletedAt && <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">This artifact is in the trash and will be deleted permanently 7 days after it was trashed.</div>}
+      {a.deletedAt && <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">This artifact is archived. Its link doesn't work until it is restored.</div>}
 
       {!a.deletedAt && (
         <Card className="space-y-3 p-4">
@@ -216,7 +206,7 @@ function SettingsDialog({ artifact, onClose, onSaved, onTrash }: { artifact: Art
       footer={
         <>
           <Button variant="ghost" className="mr-auto text-red-600" onClick={onTrash}>
-            <Trash2 size={16} /> Move to trash
+            <Archive size={16} /> Archive
           </Button>
           <Button variant="secondary" onClick={onClose}>
             Cancel

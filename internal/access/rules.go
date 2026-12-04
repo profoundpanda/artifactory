@@ -2,7 +2,7 @@ package access
 
 import "github.com/profoundpanda/postview-oss/internal/domain"
 
-// DeletedRule closes trashed artifacts to everything except restoring or purging them.
+// DeletedRule closes archived artifacts to everything except managing them.
 var DeletedRule = RuleFunc(func(p Principal, action Action, a *domain.Artifact) Decision {
 	if a.DeletedAt != nil && action != Manage {
 		return Deny
