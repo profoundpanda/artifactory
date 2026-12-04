@@ -3,7 +3,7 @@
 // the default is to deny.
 package access
 
-import "github.com/profoundpanda/postview-oss/internal/domain"
+import "github.com/profoundpanda/postview/internal/domain"
 
 type Action int
 

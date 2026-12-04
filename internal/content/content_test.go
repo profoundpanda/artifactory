@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 func TestResolve(t *testing.T) {

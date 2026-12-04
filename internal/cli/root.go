@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/profoundpanda/postview-oss/internal/version"
+	"github.com/profoundpanda/postview/internal/version"
 )
 
 func Execute() {

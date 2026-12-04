@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/profoundpanda/postview-oss/internal/auth"
+	"github.com/profoundpanda/postview/internal/auth"
 )
 
 type Provider struct{ loginURL string }

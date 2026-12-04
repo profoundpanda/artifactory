@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/store/sqlite"
 )
 
 type noAudit struct{}

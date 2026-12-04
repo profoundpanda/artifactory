@@ -18,13 +18,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	"github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/blob"
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/mimetype"
-	"github.com/profoundpanda/postview-oss/internal/service"
+	"github.com/profoundpanda/postview/internal/access"
+	"github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/blob"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/mimetype"
+	"github.com/profoundpanda/postview/internal/service"
 )
 
 // DataHandler serves an artifact's live data endpoints (/_pv/data/*, /_pv/me, /_pv/people).

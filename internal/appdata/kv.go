@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/sqlitex"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/sqlitex"
 )
 
 // Key-value storage compatible with the window.storage API that Claude artifacts

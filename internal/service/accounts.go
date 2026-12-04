@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/settings"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/settings"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 const setupTokenKey = "setup_token_hash"

@@ -11,7 +11,7 @@ import (
 
 	"github.com/evanw/esbuild/pkg/api"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 // React compiles a React component (the usual shape of a Claude artifact) into a

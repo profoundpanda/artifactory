@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 const sessionCookie = "pv_session"

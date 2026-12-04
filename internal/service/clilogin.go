@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 const cliLoginTTL = 10 * time.Minute

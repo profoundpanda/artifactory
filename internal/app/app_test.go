@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/profoundpanda/postview-oss/internal/config"
+	"github.com/profoundpanda/postview/internal/config"
 )
 
 // testInstance runs the whole server in-process. Every host name resolves to it,

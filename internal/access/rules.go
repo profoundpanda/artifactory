@@ -1,6 +1,6 @@
 package access
 
-import "github.com/profoundpanda/postview-oss/internal/domain"
+import "github.com/profoundpanda/postview/internal/domain"
 
 // DeletedRule closes archived artifacts to everything except managing them.
 var DeletedRule = RuleFunc(func(p Principal, action Action, a *domain.Artifact) Decision {

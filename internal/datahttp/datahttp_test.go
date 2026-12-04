@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/appdata"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/service"
+	"github.com/profoundpanda/postview/internal/appdata"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/service"
 )
 
 func TestEventStreamClosesAfterMaxAge(t *testing.T) {

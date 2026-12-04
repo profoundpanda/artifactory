@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/sqlitex"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/sqlitex"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 func (s *Store) CreateAPIKey(ctx context.Context, k *store.APIKeyRecord) error {

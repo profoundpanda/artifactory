@@ -1,4 +1,4 @@
-module github.com/profoundpanda/postview-oss
+module github.com/profoundpanda/postview
 
 go 1.26.0
 

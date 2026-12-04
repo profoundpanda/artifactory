@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/sqlitex"
+	"github.com/profoundpanda/postview/internal/sqlitex"
 )
 
 //go:embed migrations/*.sql

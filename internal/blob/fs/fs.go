@@ -13,7 +13,7 @@ import (
 
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/blob"
+	"github.com/profoundpanda/postview/internal/blob"
 )
 
 type Store struct{ root string }

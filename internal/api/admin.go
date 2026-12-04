@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/service"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/service"
 )
 
 func (a *API) adminRoutes() []route {
