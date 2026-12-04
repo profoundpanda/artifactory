@@ -157,6 +157,11 @@ func (h *Handler) kv(w http.ResponseWriter, r *http.Request, a *domain.Artifact,
 
 const keepAlive = 25 * time.Second
 
+// maxStreamAge bounds how long one stream trusts the access check made when it
+// opened. The browser reconnects on its own and is checked again, so a removed
+// user or a tightened artifact stops receiving changes within this window.
+var maxStreamAge = 2 * time.Hour
+
 // events streams changes as server-sent events. Each event id is the change
 // sequence number, so a reconnecting browser resumes where it left off.
 func (h *Handler) events(w http.ResponseWriter, r *http.Request, a *domain.Artifact, cfg *appdata.Config, c appdata.Caller) {
@@ -181,6 +186,8 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request, a *domain.Artif
 
 	ticker := time.NewTicker(keepAlive)
 	defer ticker.Stop()
+	expire := time.NewTimer(maxStreamAge)
+	defer expire.Stop()
 	for {
 		for more := true; more; {
 			batch, err := h.data.Engine.Changes(r.Context(), a.ID, cfg, c, cursor, 500)
@@ -204,6 +211,8 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request, a *domain.Artif
 		}
 		select {
 		case <-r.Context().Done():
+			return
+		case <-expire.C:
 			return
 		case <-updates:
 		case <-ticker.C:
