@@ -79,6 +79,7 @@ Each artifact's data lives in its own SQLite file, as an append-only change log 
 
 | Level | Anyone with the link | Signed-in members | Owner and admins |
 |---|---|---|---|
+| `private` | – | – | manage |
 | `public` | view | view | manage |
 | `public_password` | view after password | view | manage |
 | `internal_view` (default) | – | view | manage |

@@ -18,7 +18,7 @@ type PublishOptions struct {
 	Title    string `json:"title,omitempty" jsonschema:"human-friendly title; also used to derive the link name for new artifacts"`
 	Artifact string `json:"artifact,omitempty" jsonschema:"slug or id of an existing artifact to update; omit to create a new artifact"`
 	Mode     string `json:"mode,omitempty" jsonschema:"when updating: new (default, adds a version) or overwrite (replaces the current version)"`
-	Access   string `json:"access,omitempty" jsonschema:"for new artifacts: internal_view (default), internal_write, public_password or public"`
+	Access   string `json:"access,omitempty" jsonschema:"for new artifacts: private, internal_view (default), internal_write, public_password or public"`
 	Password string `json:"password,omitempty" jsonschema:"required when access is public_password"`
 	Message  string `json:"message,omitempty" jsonschema:"short note describing this version"`
 	Kind     string `json:"kind,omitempty" jsonschema:"force an artifact kind (site, html, react, markdown, pdf, sheet, slides, image); normally detected"`
@@ -106,7 +106,7 @@ func (s *Server) register(srv *mcp.Server) {
 	add(s, srv, &mcp.Tool{
 		Name:        "set_access",
 		Title:       "Set access",
-		Description: "Change who can open an artifact: internal_view, internal_write, public_password (needs password) or public. Owner or admin only.",
+		Description: "Change who can open an artifact: private, internal_view, internal_write, public_password (needs password) or public. Owner or admin only.",
 	}, s.setAccess)
 	add(s, srv, &mcp.Tool{
 		Name:        "restore_version",
@@ -333,7 +333,7 @@ func (s *Server) getArtifact(ctx context.Context, p access.Principal, args Artif
 
 type SetAccessArgs struct {
 	Artifact string `json:"artifact" jsonschema:"slug or id"`
-	Access   string `json:"access" jsonschema:"internal_view, internal_write, public_password or public"`
+	Access   string `json:"access" jsonschema:"private, internal_view, internal_write, public_password or public"`
 	Password string `json:"password,omitempty" jsonschema:"required for public_password unless one is already set"`
 }
 

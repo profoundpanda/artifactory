@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Lock, Globe, Users, Plus, Search } from 'lucide-react'
+import { EyeOff, Lock, Globe, Users, Plus, Search } from 'lucide-react'
 import { Badge, Button, Card, Empty, ErrorBanner, Input, PageHeader, Spinner } from '../components/ui'
 import { KindIcon, kindLabels } from '../components/KindIcon'
 import { PublishDialog } from '../components/PublishDialog'
@@ -94,6 +94,7 @@ export function ArtifactsPage() {
 function AccessIcon({ level }: { level: Artifact['access'] }) {
   if (level === 'public') return <Globe size={13} />
   if (level === 'public_password') return <Lock size={13} />
+  if (level === 'private') return <EyeOff size={13} />
   return <Users size={13} />
 }
 

@@ -174,3 +174,34 @@ func TestSettingsSaveDoesNotRevertConcurrentPublish(t *testing.T) {
 		t.Fatalf("current version is %d, want %d: a settings save overwrote a newer publish", a.CurrentVersion, rounds+1)
 	}
 }
+
+func TestPrivateArtifactsOnlyForOwner(t *testing.T) {
+	f := newFixture(t)
+	res, err := f.svc.Publish(f.ctx, f.owner, PublishInput{Title: "Draft", Access: domain.AccessPrivate, Files: []artifact.File{f.upload(t, "index.html", "<h1>draft</h1>")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Artifact.Access != domain.AccessPrivate {
+		t.Fatalf("access = %s, want private", res.Artifact.Access)
+	}
+	if _, err := f.svc.Get(f.ctx, f.member, res.Artifact.ID); err == nil {
+		t.Fatal("another member must not open a private artifact")
+	}
+	list, err := f.svc.List(f.ctx, f.member, ListFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 0 {
+		t.Fatalf("private artifact listed for another member: %+v", list[0])
+	}
+	if list, _ := f.svc.List(f.ctx, f.owner, ListFilter{}); len(list) != 1 {
+		t.Fatalf("owner should see their private artifact, got %d", len(list))
+	}
+	internal := domain.AccessInternalView
+	if _, err := f.svc.Update(f.ctx, f.owner, res.Artifact.ID, ArtifactPatch{Access: &internal}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Get(f.ctx, f.member, res.Artifact.ID); err != nil {
+		t.Fatalf("after sharing internally the member should open it: %v", err)
+	}
+}

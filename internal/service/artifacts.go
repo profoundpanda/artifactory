@@ -335,7 +335,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 		level = cfg.DefaultAccess
 	}
 	if !level.Valid() {
-		return nil, domain.NewError(domain.ErrInvalid, "access must be public, public_password, internal_view or internal_write")
+		return nil, domain.NewError(domain.ErrInvalid, "access must be private, internal_view, internal_write, public_password or public")
 	}
 	passwordHash, err := passwordFor(level, in.Password, "")
 	if err != nil {
@@ -488,7 +488,7 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 		level := a.Access
 		if patch.Access != nil {
 			if !patch.Access.Valid() {
-				return domain.NewError(domain.ErrInvalid, "access must be public, public_password, internal_view or internal_write")
+				return domain.NewError(domain.ErrInvalid, "access must be private, internal_view, internal_write, public_password or public")
 			}
 			level = *patch.Access
 		}

@@ -1,5 +1,5 @@
 export type Role = 'admin' | 'member'
-export type AccessLevel = 'public' | 'public_password' | 'internal_view' | 'internal_write'
+export type AccessLevel = 'private' | 'public' | 'public_password' | 'internal_view' | 'internal_write'
 
 export interface User {
   id: string

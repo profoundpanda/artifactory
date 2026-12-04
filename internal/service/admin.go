@@ -125,7 +125,7 @@ func (s *Admin) UpdateSettings(ctx context.Context, actor *domain.User, p Settin
 		}
 		if p.DefaultAccess != nil {
 			if !p.DefaultAccess.Valid() || *p.DefaultAccess == domain.AccessPublicPassword {
-				return domain.NewError(domain.ErrInvalid, "the default access must be internal_view, internal_write or public")
+				return domain.NewError(domain.ErrInvalid, "the default access must be private, internal_view, internal_write or public")
 			}
 			cfg.DefaultAccess = *p.DefaultAccess
 		}

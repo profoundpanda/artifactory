@@ -38,7 +38,7 @@ Always reply with the returned `url`.
 
 ## Access
 
-Leave access at the default (`internal_view`) unless the person asks. Use `internal_write` when teammates should be able to publish changes, `public_password` for outside guests (ask for, or suggest, a password), and `public` only when they explicitly want it open to anyone.
+Leave access at the default (`internal_view`) unless the person asks. Use `private` when only they should see it, `internal_write` when teammates should be able to publish changes, `public_password` for outside guests (ask for, or suggest, a password), and `public` only when they explicitly want it open to anyone.
 
 ## Apps that remember data
 

@@ -43,6 +43,7 @@ type Invite struct {
 type AccessLevel string
 
 const (
+	AccessPrivate        AccessLevel = "private"
 	AccessPublic         AccessLevel = "public"
 	AccessPublicPassword AccessLevel = "public_password"
 	AccessInternalView   AccessLevel = "internal_view"
@@ -51,7 +52,7 @@ const (
 
 func (a AccessLevel) Valid() bool {
 	switch a {
-	case AccessPublic, AccessPublicPassword, AccessInternalView, AccessInternalWrite:
+	case AccessPrivate, AccessPublic, AccessPublicPassword, AccessInternalView, AccessInternalWrite:
 		return true
 	}
 	return false

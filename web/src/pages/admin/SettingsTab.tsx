@@ -101,9 +101,10 @@ export function SettingsTab() {
       <Section title="Defaults" description="Applied to new artifacts when the publisher doesn't choose." saving={saving} onSave={() => save('defaults', { defaultAccess: s.defaultAccess })}>
         <Field label="Default access" htmlFor="access">
           <Select id="access" value={s.defaultAccess} onChange={(e) => setS({ ...s, defaultAccess: e.target.value as AccessLevel })} className="max-w-xs">
+            <option value="private">Only me</option>
             <option value="internal_view">Internal · view</option>
             <option value="internal_write">Internal · edit</option>
-            <option value="public">Public</option>
+            <option value="public">External · public link</option>
           </Select>
         </Field>
       </Section>
