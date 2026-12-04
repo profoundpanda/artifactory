@@ -44,6 +44,7 @@ type Artifacts struct {
 	contentURL func(slug string) string
 	guard      StorageGuard
 	data       DataStore
+	sealer     *auth.Sealer
 
 	passwordAttempts            *ratelimit.Limiter
 	passwordAttemptsPerArtifact *ratelimit.Limiter
@@ -59,12 +60,13 @@ type ArtifactsDeps struct {
 	ContentURL func(slug string) string
 	Guard      StorageGuard
 	Data       DataStore
+	Sealer     *auth.Sealer
 }
 
 func NewArtifacts(d ArtifactsDeps) *Artifacts {
 	return &Artifacts{
 		store: d.Store, blobs: d.Blobs, kinds: d.Kinds, policy: d.Policy, settings: d.Settings, audit: d.Audit,
-		contentURL: d.ContentURL, guard: d.Guard, data: d.Data,
+		contentURL: d.ContentURL, guard: d.Guard, data: d.Data, sealer: d.Sealer,
 		passwordAttempts:            ratelimit.New(10, 10*time.Minute),
 		passwordAttemptsPerArtifact: ratelimit.New(100, 10*time.Minute),
 	}
@@ -367,7 +369,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 	if !level.Valid() {
 		return nil, domain.NewError(domain.ErrInvalid, "access must be private, internal_view, internal_write, public_password or public")
 	}
-	passwordHash, err := passwordFor(level, in.Password, "")
+	passwordHash, passwordSealed, err := s.passwordFor(level, in.Password, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +388,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 	}
 
 	now := time.Now()
-	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Description: in.Description, Tags: []string{}, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, CreatedAt: now, UpdatedAt: now}
+	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Description: in.Description, Tags: []string{}, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, PasswordSealed: passwordSealed, CreatedAt: now, UpdatedAt: now}
 	v := &domain.Version{ID: newID(), ArtifactID: a.ID, Number: 1, Kind: kind, Manifest: manifest, DataConfig: dataConfig, Message: in.Message, CreatedBy: p.UserID(), CreatedAt: now, UpdatedAt: now}
 	if err := tx.CreateArtifact(ctx, a); err != nil {
 		return nil, err
@@ -447,20 +449,52 @@ func (s *Artifacts) update(ctx context.Context, tx store.Store, p access.Princip
 	return &PublishResult{Artifact: view, Version: *v, URL: view.URL, Mode: mode}, nil
 }
 
-func passwordFor(level domain.AccessLevel, password, current string) (string, error) {
+// passwordFor returns the hash that checks a visitor's password and the sealed copy admins can read back.
+func (s *Artifacts) passwordFor(level domain.AccessLevel, password, currentHash, currentSealed string) (hash, sealed string, err error) {
 	if level != domain.AccessPublicPassword {
-		return "", nil
+		return "", "", nil
 	}
 	if password == "" {
-		if current != "" {
-			return current, nil
+		if currentHash != "" {
+			return currentHash, currentSealed, nil
 		}
-		return "", domain.NewError(domain.ErrInvalid, "set a password for public, password-protected access")
+		return "", "", domain.NewError(domain.ErrInvalid, "set a password for public, password-protected access")
 	}
 	if len(password) < 6 {
-		return "", domain.NewError(domain.ErrInvalid, "passwords must be at least 6 characters")
+		return "", "", domain.NewError(domain.ErrInvalid, "passwords must be at least 6 characters")
 	}
-	return auth.HashPassword(password)
+	if hash, err = auth.HashPassword(password); err != nil {
+		return "", "", err
+	}
+	if s.sealer != nil {
+		if sealed, err = s.sealer.Seal(password); err != nil {
+			return "", "", err
+		}
+	}
+	return hash, sealed, nil
+}
+
+// RevealPassword lets an administrator read the password of a public, password-protected artifact.
+func (s *Artifacts) RevealPassword(ctx context.Context, p access.Principal, ref string) (string, error) {
+	if !p.User.IsAdmin() {
+		return "", domain.NewError(domain.ErrForbidden, "only administrators can see artifact passwords")
+	}
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return "", err
+	}
+	if a.Access != domain.AccessPublicPassword {
+		return "", domain.NewError(domain.ErrInvalid, "this artifact is not password protected")
+	}
+	if a.PasswordSealed == "" || s.sealer == nil {
+		return "", domain.NewError(domain.ErrInvalid, "this password was set before passwords could be shown; set a new one to see it here")
+	}
+	password, err := s.sealer.Open(a.PasswordSealed)
+	if err != nil {
+		return "", domain.NewError(domain.ErrInvalid, "this password can't be decrypted, probably because the instance secret changed; set a new one")
+	}
+	s.audit.Record(ctx, p.User, "artifact.password_reveal", "artifact", a.ID, map[string]string{"slug": a.Slug})
+	return password, nil
 }
 
 func defaultTitle(files []artifact.File) string {
@@ -545,11 +579,11 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 		if patch.Password != nil {
 			password = *patch.Password
 		}
-		hash, err := passwordFor(level, password, a.PasswordHash)
+		hash, sealed, err := s.passwordFor(level, password, a.PasswordHash, a.PasswordSealed)
 		if err != nil {
 			return err
 		}
-		a.Access, a.PasswordHash = level, hash
+		a.Access, a.PasswordHash, a.PasswordSealed = level, hash, sealed
 		if patch.OwnerID != nil && *patch.OwnerID != a.OwnerID {
 			if !p.User.IsAdmin() {
 				return domain.NewError(domain.ErrForbidden, "only administrators can transfer ownership")

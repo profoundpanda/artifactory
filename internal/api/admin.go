@@ -13,6 +13,7 @@ func (a *API) adminRoutes() []route {
 		{"GET /_api/admin/settings", a.authed(a.adminSettings)},
 		{"PATCH /_api/admin/settings", a.authed(a.adminUpdateSettings)},
 		{"GET /_api/admin/artifacts", a.authed(a.adminArtifacts)},
+		{"GET /_api/admin/artifacts/{ref}/password", a.authed(a.adminArtifactPassword)},
 		{"GET /_api/admin/backups", a.authed(a.adminBackups)},
 		{"POST /_api/admin/backups", a.authed(a.adminRunBackup)},
 	}
@@ -41,6 +42,11 @@ func (a *API) adminUpdateSettings(w http.ResponseWriter, r *http.Request) {
 func (a *API) adminArtifacts(w http.ResponseWriter, r *http.Request) {
 	list, err := a.Admin.Artifacts(r.Context(), userFrom(r))
 	respond(w, r, map[string]any{"artifacts": list}, err)
+}
+
+func (a *API) adminArtifactPassword(w http.ResponseWriter, r *http.Request) {
+	password, err := a.Artifacts.RevealPassword(r.Context(), principal(r), r.PathValue("ref"))
+	respond(w, r, map[string]string{"password": password}, err)
 }
 
 func (a *API) adminBackups(w http.ResponseWriter, r *http.Request) {

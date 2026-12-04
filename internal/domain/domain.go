@@ -61,20 +61,22 @@ func (a AccessLevel) Valid() bool {
 func (a AccessLevel) IsPublic() bool { return a == AccessPublic || a == AccessPublicPassword }
 
 type Artifact struct {
-	ID               string      `json:"id"`
-	Slug             string      `json:"slug"`
-	Title            string      `json:"title"`
-	Description      string      `json:"description"`
-	Tags             []string    `json:"tags"`
-	Kind             string      `json:"kind"`
-	OwnerID          string      `json:"ownerId"`
-	Access           AccessLevel `json:"access"`
-	PasswordHash     string      `json:"-"`
-	CurrentVersionID string      `json:"currentVersionId,omitempty"`
-	CurrentVersion   int         `json:"currentVersion"`
-	CreatedAt        time.Time   `json:"createdAt"`
-	UpdatedAt        time.Time   `json:"updatedAt"`
-	DeletedAt        *time.Time  `json:"deletedAt,omitempty"`
+	ID           string      `json:"id"`
+	Slug         string      `json:"slug"`
+	Title        string      `json:"title"`
+	Description  string      `json:"description"`
+	Tags         []string    `json:"tags"`
+	Kind         string      `json:"kind"`
+	OwnerID      string      `json:"ownerId"`
+	Access       AccessLevel `json:"access"`
+	PasswordHash string      `json:"-"`
+	// PasswordSealed is the password encrypted with the instance secret, so admins can look it up.
+	PasswordSealed   string     `json:"-"`
+	CurrentVersionID string     `json:"currentVersionId,omitempty"`
+	CurrentVersion   int        `json:"currentVersion"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
+	DeletedAt        *time.Time `json:"deletedAt,omitempty"`
 }
 
 func (a *Artifact) HasPassword() bool { return a.PasswordHash != "" }

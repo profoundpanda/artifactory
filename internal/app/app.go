@@ -117,6 +117,7 @@ func (a *App) init(ctx context.Context) error {
 		Audit:      audit,
 		ContentURL: a.cfg.ContentOrigin,
 		Guard:      a.disk,
+		Sealer:     auth.NewSealer(secret),
 	})
 	engine, err := appdata.NewEngine(filepath.Join(a.cfg.DataDir, "apps"), a.dataLimits)
 	if err != nil {

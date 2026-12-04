@@ -326,7 +326,7 @@ v1 impls:    google        · sqlite      · fs         · site/html/react/md/sl
 
 - **Origin isolation:** each artifact has its own origin. Sessions are host-only `__Host-` cookies set through the one-time-token handoff, so artifact JavaScript can never reach the dashboard or another artifact.
 - **Data endpoint checks:** data endpoints require JSON content-type, a custom header, and a matching `Origin`.
-- **Passwords:** PBKDF2 hashing with attempt limiting .
+- **Passwords:** PBKDF2 hashing with attempt limiting. A copy is also sealed with AES-GCM under a key derived from the instance secret, so admins can look a password up (each lookup is audited). Anyone holding both `meta.db` and the secret can read them.
 - **No server-side fetches** of user-supplied URLs. Upload size caps.
 - **Security headers:** content responses carry `X-Content-Type-Options` and `Referrer-Policy`. A permissive CSP by default, since artifacts load CDNs, and admin-tightenable.
 

@@ -13,7 +13,7 @@ import (
 )
 
 // Tag names can't contain commas, so group_concat round-trips them.
-const artifactSelect = `select a.id, a.slug, a.title, a.description, a.kind, a.owner_id, a.access, a.password_hash,
+const artifactSelect = `select a.id, a.slug, a.title, a.description, a.kind, a.owner_id, a.access, a.password_hash, a.password_sealed,
 	coalesce(a.current_version_id, ''), coalesce(v.number, 0), a.created_at, a.updated_at, a.deleted_at,
 	coalesce((select group_concat(tag, ',') from (select tag from artifact_tags where artifact_id = a.id order by tag)), '')
 	from artifacts a left join versions v on v.id = a.current_version_id`
@@ -22,7 +22,7 @@ func scanArtifact(r scanner) (*domain.Artifact, error) {
 	var a domain.Artifact
 	var created, updated, tags string
 	var deleted sql.NullString
-	err := r.Scan(&a.ID, &a.Slug, &a.Title, &a.Description, &a.Kind, &a.OwnerID, &a.Access, &a.PasswordHash,
+	err := r.Scan(&a.ID, &a.Slug, &a.Title, &a.Description, &a.Kind, &a.OwnerID, &a.Access, &a.PasswordHash, &a.PasswordSealed,
 		&a.CurrentVersionID, &a.CurrentVersion, &created, &updated, &deleted, &tags)
 	if err != nil {
 		return nil, notFound(err)
@@ -36,9 +36,9 @@ func scanArtifact(r scanner) (*domain.Artifact, error) {
 }
 
 func (s *Store) CreateArtifact(ctx context.Context, a *domain.Artifact) error {
-	_, err := s.q.ExecContext(ctx, `insert into artifacts (id, slug, title, description, kind, owner_id, access, password_hash, current_version_id, created_at, updated_at)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, nullable(a.CurrentVersionID),
+	_, err := s.q.ExecContext(ctx, `insert into artifacts (id, slug, title, description, kind, owner_id, access, password_hash, password_sealed, current_version_id, created_at, updated_at)
+		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, a.PasswordSealed, nullable(a.CurrentVersionID),
 		sqlitex.FormatTime(a.CreatedAt), sqlitex.FormatTime(a.UpdatedAt))
 	return err
 }
@@ -100,9 +100,9 @@ func (s *Store) ListArtifacts(ctx context.Context, f store.ArtifactFilter) ([]do
 }
 
 func (s *Store) UpdateArtifact(ctx context.Context, a *domain.Artifact) error {
-	_, err := s.q.ExecContext(ctx, `update artifacts set slug = ?, title = ?, description = ?, kind = ?, owner_id = ?, access = ?, password_hash = ?,
+	_, err := s.q.ExecContext(ctx, `update artifacts set slug = ?, title = ?, description = ?, kind = ?, owner_id = ?, access = ?, password_hash = ?, password_sealed = ?,
 		current_version_id = ?, updated_at = ?, deleted_at = ? where id = ?`,
-		a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, nullable(a.CurrentVersionID),
+		a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, a.PasswordSealed, nullable(a.CurrentVersionID),
 		sqlitex.FormatTime(a.UpdatedAt), sqlitex.FormatTimePtr(a.DeletedAt), a.ID)
 	return err
 }
