@@ -21,6 +21,9 @@ export function Layout() {
             <NavLink to="/" end className={linkClass}>
               Artifacts
             </NavLink>
+            <NavLink to="/tags" className={linkClass}>
+              Tags
+            </NavLink>
             <NavLink to="/connect" className={linkClass}>
               Connect
             </NavLink>

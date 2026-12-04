@@ -1,6 +1,6 @@
 import { Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { TagChip, ToggleChip } from './Tags'
+import { NewTagInput, TagChip, ToggleChip } from './Tags'
 
 // EditableText shows a value and turns into a field on click. Enter or leaving the field saves; Escape cancels.
 export function EditableText({
@@ -103,17 +103,19 @@ export function EditableText({
   )
 }
 
-// TagEditor shows an artifact's tags and, for people who can manage it, toggles them from the admin-defined list.
+// TagEditor shows an artifact's tags and, for people who can manage it, toggles them or creates new ones.
 export function TagEditor({
   value,
   available,
   editable,
   onSave,
+  onCreate,
 }: {
   value: string[]
   available: string[] | null
   editable: boolean
   onSave: (tags: string[]) => Promise<void>
+  onCreate: (name: string) => Promise<string>
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -152,13 +154,16 @@ export function TagEditor({
         <div className="absolute left-0 top-full z-30 mt-2 w-72 rounded-lg border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           {!available ? (
             <p className="text-sm text-zinc-500">Loading…</p>
-          ) : available.length === 0 ? (
-            <p className="text-sm text-zinc-500">No tags have been set up yet. Admins add them in Admin → Tags.</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {available.map((t) => (
-                <ToggleChip key={t} label={t} selected={value.includes(t)} onClick={() => toggle(t)} />
-              ))}
+            <div className="space-y-3">
+              {available.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {available.map((t) => (
+                    <ToggleChip key={t} label={t} selected={value.includes(t)} onClick={() => toggle(t)} />
+                  ))}
+                </div>
+              )}
+              <NewTagInput onCreate={async (n) => onSave([...value, await onCreate(n)].sort())} />
             </div>
           )}
         </div>

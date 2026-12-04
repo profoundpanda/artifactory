@@ -13,7 +13,7 @@ export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: A
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [tags, setTags] = useState<string[]>([])
-  const available = useTags()
+  const { tags: available, create: createTag } = useTags()
   const [level, setLevel] = useState<AccessLevel>('internal_view')
   const [password, setPassword] = useState('')
   const [mode, setMode] = useState<'new' | 'overwrite'>('new')
@@ -87,9 +87,9 @@ export function PublishDialog({ artifact, onClose, onPublished }: { artifact?: A
           <Field label="Description (optional)" hint="One sentence on what it is and who it's for. Used in search." htmlFor="description">
             <Textarea id="description" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
           </Field>
-          {available && available.length > 0 && (
-            <Field label="Tags">
-              <TagPicker available={available.map((t) => t.name)} value={tags} onChange={setTags} />
+          {available && (
+            <Field label="Tags (optional)">
+              <TagPicker available={available.map((t) => t.name)} value={tags} onChange={setTags} onCreate={createTag} />
             </Field>
           )}
           <AccessFields level={level} onLevel={setLevel} password={password} onPassword={setPassword} />

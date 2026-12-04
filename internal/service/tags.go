@@ -35,7 +35,8 @@ func normalizeDescription(d string) (string, error) {
 	return d, nil
 }
 
-// resolveTags checks that every tag exists. Admins define tags, so an unknown one is an error that lists the valid ones.
+// resolveTags checks that every tag exists. Tags are created on the Tags page, not by
+// publishing, so a typo can't start a new one; an unknown tag is an error that lists the valid ones.
 func resolveTags(ctx context.Context, st store.Store, names []string) ([]string, error) {
 	existing, err := st.ListTags(ctx)
 	if err != nil {
@@ -55,7 +56,7 @@ func resolveTags(ctx context.Context, st store.Store, names []string) ([]string,
 		}
 		if !known[n] {
 			if len(valid) == 0 {
-				return nil, domain.NewError(domain.ErrInvalid, fmt.Sprintf("there is no tag %q: no tags have been set up yet, and an administrator adds them in Admin → Tags", n))
+				return nil, domain.NewError(domain.ErrInvalid, fmt.Sprintf("there is no tag %q: no tags have been set up yet; anyone can add them on the Tags page", n))
 			}
 			return nil, domain.NewError(domain.ErrInvalid, fmt.Sprintf("there is no tag %q; choose from: %s", n, strings.Join(valid, ", ")))
 		}
@@ -83,8 +84,8 @@ func (s *Tags) List(ctx context.Context, actor *domain.User) ([]domain.Tag, erro
 }
 
 func (s *Tags) Create(ctx context.Context, actor *domain.User, name string) (*domain.Tag, error) {
-	if !actor.IsAdmin() {
-		return nil, domain.ErrForbidden
+	if actor == nil {
+		return nil, domain.ErrUnauthorized
 	}
 	n, err := normalizeTagName(name)
 	if err != nil {
@@ -107,8 +108,8 @@ func (s *Tags) Create(ctx context.Context, actor *domain.User, name string) (*do
 }
 
 func (s *Tags) Rename(ctx context.Context, actor *domain.User, from, to string) error {
-	if !actor.IsAdmin() {
-		return domain.ErrForbidden
+	if actor == nil {
+		return domain.ErrUnauthorized
 	}
 	n, err := normalizeTagName(to)
 	if err != nil {

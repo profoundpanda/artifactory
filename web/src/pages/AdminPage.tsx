@@ -9,13 +9,11 @@ import { ArtifactsTab } from './admin/ArtifactsTab'
 import { AuditTab } from './admin/AuditTab'
 import { AppsTab } from './admin/AppsTab'
 import { KeysTab } from './admin/KeysTab'
-import { TagsTab } from './admin/TagsTab'
 
 const tabs = [
   { path: 'overview', label: 'Overview', element: <OverviewTab /> },
   { path: 'people', label: 'People', element: <PeopleTab /> },
   { path: 'artifacts', label: 'Artifacts', element: <ArtifactsTab /> },
-  { path: 'tags', label: 'Tags', element: <TagsTab /> },
   { path: 'settings', label: 'Settings', element: <SettingsTab /> },
   { path: 'backups', label: 'Backups', element: <BackupsTab /> },
   { path: 'apps', label: 'Connected apps', element: <AppsTab /> },

@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage'
 import { SetupPage } from './pages/SetupPage'
 import { CLILoginPage } from './pages/CLILoginPage'
 import { ConnectPage } from './pages/ConnectPage'
+import { TagsPage } from './pages/TagsPage'
 import { ConsentPage } from './pages/ConsentPage'
 import { UploadLinkPage } from './pages/UploadLinkPage'
 
@@ -53,6 +54,7 @@ export default function App() {
           >
             <Route path="/" element={<ArtifactsPage />} />
             <Route path="/a/:slug" element={<ArtifactPage />} />
+            <Route path="/tags" element={<TagsPage />} />
             <Route path="/connect" element={<ConnectPage />} />
             <Route path="/upload/:id" element={<UploadLinkPage />} />
             <Route path="/admin/*" element={<AdminPage />} />

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import type { Tag } from './types'
 
-export function useTags(): Tag[] | null {
+export function useTags(): { tags: Tag[] | null; create: (name: string) => Promise<string> } {
   const [tags, setTags] = useState<Tag[] | null>(null)
   useEffect(() => {
     api
@@ -10,5 +10,10 @@ export function useTags(): Tag[] | null {
       .then((r) => setTags(r.tags))
       .catch(() => setTags([]))
   }, [])
-  return tags
+  const create = useCallback(async (name: string) => {
+    const t = await api.post<Tag>('/_api/tags', { name })
+    setTags((prev) => [...(prev ?? []), { ...t, artifacts: 0 }].sort((a, b) => a.name.localeCompare(b.name)))
+    return t.name
+  }, [])
+  return { tags, create }
 }

@@ -102,7 +102,7 @@ func (s *Server) register(srv *mcp.Server) {
 	add(s, srv, &mcp.Tool{
 		Name:        "list_tags",
 		Title:       "List tags",
-		Description: "List the tags administrators have set up for this organisation. Call it before publishing, to choose tags.",
+		Description: "List the tags this organisation uses. Call it before publishing, to choose tags.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, s.listTags)
 	add(s, srv, &mcp.Tool{
@@ -368,7 +368,7 @@ func (s *Server) listTags(ctx context.Context, p access.Principal, _ struct{}) (
 		out.Tags = append(out.Tags, t.Name)
 	}
 	if len(out.Tags) == 0 {
-		out.Note = "No tags are set up yet. Publish without tags; an administrator can add them in Admin → Tags."
+		out.Note = "No tags are set up yet. Publish without tags; anyone can add them on the Tags page in the dashboard."
 	}
 	return out, nil
 }

@@ -15,7 +15,7 @@ Postview fills that gap, on your own infrastructure:
 - **Works from the assistant you already use.** Claude (desktop, web, Cowork, Code), ChatGPT, Codex, Cursor and VS Code connect through one MCP URL, with sign-in through your company's Google accounts. Setup is one time and needs no terminal.
 - **Small apps get their own live data.** Every artifact can keep shared data such as tasks, votes or form entries. Changes reach everyone viewing within a fraction of a second, and there's no backend to write.
 - **Access is simple:** only me, internal view-only, internal with publish rights, public with password, or public.
-- **Easy to find later.** Assistants add a one-line description and pick from the tags your admins set up, such as engineering, gtm or customer. The dashboard searches as you type and filters by tag.
+- **Easy to find later.** Assistants add a one-line description and pick from your team's shared tags, such as engineering, gtm or customer. Anyone can add or rename a tag on the Tags page; only admins can delete one. The dashboard searches as you type and filters by tag.
 - **It's cheap to run.** One container and one disk. No database server, no queue, no cloud lock-in.
 
 ## How it works

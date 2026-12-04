@@ -9,8 +9,8 @@ import (
 func (a *API) tagRoutes() []route {
 	return []route{
 		{"GET /_api/tags", a.authed(a.listTags)},
-		{"POST /_api/admin/tags", a.authed(a.createTag)},
-		{"PATCH /_api/admin/tags/{name}", a.authed(a.renameTag)},
+		{"POST /_api/tags", a.authed(a.createTag)},
+		{"PATCH /_api/tags/{name}", a.authed(a.renameTag)},
 		{"DELETE /_api/admin/tags/{name}", a.authed(a.deleteTag)},
 	}
 }

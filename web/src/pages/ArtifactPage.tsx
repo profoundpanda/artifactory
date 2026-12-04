@@ -26,7 +26,7 @@ export function ArtifactPage() {
   const [error, setError] = useState<unknown>(null)
   const [publishing, setPublishing] = useState(false)
   const [saved, setSaved] = useState(0)
-  const tags = useTags()
+  const { tags, create: createTag } = useTags()
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +101,13 @@ export function ArtifactPage() {
               className="text-zinc-600 dark:text-zinc-400"
               onSave={(description) => patch({ description })}
             />
-            <TagEditor value={a.tags} available={tags?.map((t) => t.name) ?? null} editable={canManage} onSave={(t) => patch({ tags: t })} />
+            <TagEditor
+              value={a.tags}
+              available={tags?.map((t) => t.name) ?? null}
+              editable={canManage}
+              onSave={(t) => patch({ tags: t })}
+              onCreate={createTag}
+            />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">

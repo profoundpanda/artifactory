@@ -15,11 +15,11 @@ func TestTagsAndSearch(t *testing.T) {
 	tags := NewTags(f.svc.store, f.svc.audit)
 	admin := &domain.User{ID: "admin", Role: domain.RoleAdmin}
 
-	if _, err := tags.Create(f.ctx, f.owner.User, "gtm"); !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("members must not create tags, got %v", err)
+	if _, err := tags.Create(f.ctx, nil, "gtm"); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("creating a tag needs a signed-in user, got %v", err)
 	}
 	for _, n := range []string{"GTM", "engineering", "customer"} {
-		if _, err := tags.Create(f.ctx, admin, n); err != nil {
+		if _, err := tags.Create(f.ctx, f.member.User, n); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,11 +77,14 @@ func TestTagsAndSearch(t *testing.T) {
 	if _, err := f.svc.Update(f.ctx, f.member, "pipeline", ArtifactPatch{Tags: &[]string{}}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("a viewer must not change tags, got %v", err)
 	}
-	if err := tags.Rename(f.ctx, admin, "gtm", "sales"); err != nil {
+	if err := tags.Rename(f.ctx, f.member.User, "gtm", "sales"); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := f.svc.Get(f.ctx, f.owner, "pipeline"); !slices.Equal(got.Tags, []string{"customer", "sales"}) {
 		t.Fatalf("rename should follow onto artifacts, got %v", got.Tags)
+	}
+	if err := tags.Delete(f.ctx, f.member.User, "customer"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("only admins may delete tags, got %v", err)
 	}
 	if err := tags.Delete(f.ctx, admin, "customer"); err != nil {
 		t.Fatal(err)
