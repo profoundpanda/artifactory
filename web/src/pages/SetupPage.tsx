@@ -98,16 +98,28 @@ export function SetupPage() {
 
             <section className="space-y-3">
               <h2 className="text-sm font-semibold">3. Who can sign in</h2>
-              <Field
-                label="Email domains that can join without an invite"
-                hint="Comma-separated, for example acme.com. Leave empty to admit invited people only."
-                htmlFor="domains"
-              >
-                <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
-              </Field>
-              <Button variant="secondary" onClick={save} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
-              </Button>
+              {status.domainsPinned ? (
+                <Field
+                  label="Email domains that can sign in"
+                  hint="Set by POSTVIEW_ALLOWED_DOMAINS. Only these addresses can sign in, and they join without an invite."
+                  htmlFor="domains"
+                >
+                  <Input id="domains" value={domains} disabled />
+                </Field>
+              ) : (
+                <>
+                  <Field
+                    label="Email domains that can join without an invite"
+                    hint="Comma-separated, for example acme.com. Leave empty to admit invited people only."
+                    htmlFor="domains"
+                  >
+                    <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
+                  </Field>
+                  <Button variant="secondary" onClick={save} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </Button>
+                </>
+              )}
             </section>
 
             <section className="space-y-3">

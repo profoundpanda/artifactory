@@ -110,6 +110,9 @@ func (s *Admin) UpdateSettings(ctx context.Context, actor *domain.User, p Settin
 			if err != nil {
 				return err
 			}
+			if cfg.DomainsPinned && !slices.Equal(domains, cfg.AllowedDomains) {
+				return domain.NewError(domain.ErrInvalid, "the allowed email domains are set by POSTVIEW_ALLOWED_DOMAINS; change it there")
+			}
 			cfg.AllowedDomains = domains
 		}
 		if p.DefaultAccess != nil {

@@ -163,6 +163,8 @@ type sessionView struct {
 	User          *domain.User   `json:"user"`
 	Providers     []providerView `json:"providers"`
 	SetupNeeded   bool           `json:"setupNeeded"`
+	// SignInDomains lists the only email domains that can sign in, when POSTVIEW_ALLOWED_DOMAINS sets them.
+	SignInDomains []string `json:"signInDomains,omitempty"`
 	ContentDomain string         `json:"contentDomain"`
 	BaseURL       string         `json:"baseUrl"`
 }
@@ -179,6 +181,9 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := sessionView{User: user, Providers: []providerView{}, SetupNeeded: needed, ContentDomain: a.Config.ContentDomain, BaseURL: a.Config.BaseURL.String()}
+	if cfg, err := a.Settings.Get(r.Context()); err == nil && cfg.DomainsPinned {
+		view.SignInDomains = cfg.AllowedDomains
+	}
 	for _, p := range a.Providers.Enabled(r.Context()) {
 		view.Providers = append(view.Providers, providerView{ID: p.ID(), Name: p.Name(), StartURL: "/auth/" + p.ID() + "/start"})
 	}

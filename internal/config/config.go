@@ -28,6 +28,8 @@ type Config struct {
 	GoogleClientSecret string
 	S3AccessKeyID      string
 	S3SecretAccessKey  string
+	// AllowedDomains, from POSTVIEW_ALLOWED_DOMAINS, limits sign-in to these email domains.
+	AllowedDomains []string
 }
 
 func (c *Config) Secrets() settings.Secrets {
@@ -35,6 +37,7 @@ func (c *Config) Secrets() settings.Secrets {
 		Google:            settings.Google{ClientID: c.GoogleClientID, ClientSecret: c.GoogleClientSecret},
 		S3AccessKeyID:     c.S3AccessKeyID,
 		S3SecretAccessKey: c.S3SecretAccessKey,
+		Domains:           c.AllowedDomains,
 	}
 }
 
@@ -106,6 +109,9 @@ func Load(getenv Getenv) (*Config, error) {
 		S3AccessKeyID:      get("S3_ACCESS_KEY_ID", ""),
 		S3SecretAccessKey:  get("S3_SECRET_ACCESS_KEY", ""),
 	}
+	if cfg.AllowedDomains, err = parseDomains(get("ALLOWED_DOMAINS", "")); err != nil {
+		return nil, err
+	}
 	if cfg.DevLogin && !cfg.IsLocal() {
 		return nil, fmt.Errorf("POSTVIEW_DEV_LOGIN is only allowed when POSTVIEW_BASE_URL is a localhost address")
 	}
@@ -115,6 +121,18 @@ func Load(getenv Getenv) (*Config, error) {
 		return nil, fmt.Errorf("POSTVIEW_DEV_LOGIN needs POSTVIEW_LISTEN on a loopback address such as 127.0.0.1:8080, got %q", cfg.ListenAddr)
 	}
 	return cfg, nil
+}
+
+func parseDomains(raw string) ([]string, error) {
+	out := []string{}
+	for _, d := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' }) {
+		d = strings.ToLower(strings.TrimPrefix(d, "@"))
+		if strings.ContainsAny(d, "/@") || !strings.Contains(d, ".") {
+			return nil, fmt.Errorf("POSTVIEW_ALLOWED_DOMAINS must be email domains such as example.com, got %q", d)
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }
 
 func defaultContentDomain(base *url.URL) string {

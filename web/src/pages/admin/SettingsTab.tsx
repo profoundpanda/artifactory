@@ -14,6 +14,7 @@ interface Limits {
 interface Settings {
   googleConfigured: boolean
   allowedDomains: string[]
+  domainsPinned: boolean
   defaultAccess: AccessLevel
   sessionDays: number
   limits: Limits
@@ -89,16 +90,31 @@ export function SettingsTab() {
         title="Sign-in"
         description="Who can sign in, and how."
         saving={saving}
-        onSave={() => save('sign-in', { allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays })}
+        onSave={() =>
+          save(
+            'sign-in',
+            s.domainsPinned ? { sessionDays: s.sessionDays } : { allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays },
+          )
+        }
       >
         <p className="text-sm text-zinc-500">
           {s.googleConfigured
             ? 'Google sign-in is configured through environment variables.'
             : 'Google sign-in is not configured. Set POSTVIEW_GOOGLE_CLIENT_ID and POSTVIEW_GOOGLE_CLIENT_SECRET in the server environment and restart.'}
         </p>
-        <Field label="Email domains that can join without an invite" hint="Comma-separated. Leave empty to admit invited people only." htmlFor="domains">
-          <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
-        </Field>
+        {s.domainsPinned ? (
+          <Field
+            label="Email domains that can sign in"
+            hint="Set by POSTVIEW_ALLOWED_DOMAINS. Only these addresses can sign in, and they join without an invite."
+            htmlFor="domains"
+          >
+            <Input id="domains" value={domains} disabled />
+          </Field>
+        ) : (
+          <Field label="Email domains that can join without an invite" hint="Comma-separated. Leave empty to admit invited people only." htmlFor="domains">
+            <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
+          </Field>
+        )}
         <Field label="Stay signed in for (days)" htmlFor="days">
           <Input
             id="days"

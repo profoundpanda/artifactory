@@ -71,8 +71,15 @@ func (s *Accounts) SignIn(ctx context.Context, id auth.Identity, setupToken stri
 		return nil, domain.NewError(domain.ErrForbidden, "your account's email address is not verified")
 	}
 	id.Email = strings.ToLower(id.Email)
+	cfg, err := s.settings.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.EmailPermitted(id.Email) {
+		return nil, domain.NewError(domain.ErrForbidden, "only "+domainList(cfg.AllowedDomains)+" accounts can sign in to this instance")
+	}
 	var user *domain.User
-	err := s.store.WithTx(ctx, func(tx store.Store) error {
+	err = s.store.WithTx(ctx, func(tx store.Store) error {
 		var err error
 		user, err = s.resolve(ctx, tx, id, setupToken)
 		return err
@@ -151,6 +158,14 @@ func (s *Accounts) admission(ctx context.Context, tx store.Store, email, setupTo
 	return "", domain.NewError(domain.ErrForbidden, email+" hasn't been invited; ask an administrator for an invite")
 }
 
+func domainList(domains []string) string {
+	out := make([]string, len(domains))
+	for i, d := range domains {
+		out[i] = "@" + d
+	}
+	return strings.Join(out, " or ")
+}
+
 func refreshProfile(ctx context.Context, tx store.Store, u *domain.User, id auth.Identity) error {
 	if id.Name == "" || (u.Name == id.Name && u.AvatarURL == id.AvatarURL) {
 		return nil
@@ -196,6 +211,13 @@ func (s *Accounts) Invite(ctx context.Context, actor *domain.User, email string,
 		return nil, domain.NewError(domain.ErrInvalid, "role must be admin or member")
 	}
 	email = strings.ToLower(addr.Address)
+	cfg, err := s.settings.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.EmailPermitted(email) {
+		return nil, domain.NewError(domain.ErrInvalid, "only "+domainList(cfg.AllowedDomains)+" addresses can sign in to this instance")
+	}
 	if _, err := s.store.GetUserByEmail(ctx, email); err == nil {
 		return nil, domain.NewError(domain.ErrConflict, email+" already has an account")
 	}

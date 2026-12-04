@@ -98,7 +98,7 @@ func (a *App) init(ctx context.Context) error {
 	a.settings = settings.NewService(st, a.cfg.Secrets())
 	signer := auth.NewSigner(secret)
 	cookies := auth.Cookies{Secure: a.cfg.Secure()}
-	sessions := auth.NewSessions(st, cookies, a.sessionTTL)
+	sessions := auth.NewSessions(permittedUsers{st, a.settings}, cookies, a.sessionTTL)
 	handoff := auth.NewHandoff(signer, auth.NewNonces(), cookies)
 	providers := []auth.Provider{google.New(a.settings)}
 	if a.cfg.DevLogin {
@@ -136,12 +136,12 @@ func (a *App) init(ctx context.Context) error {
 
 	keys := service.NewKeys(st, audit)
 	tags := service.NewTags(st, audit)
-	bearer := auth.NewBearer(st)
+	bearer := auth.NewBearer(permittedUsers{st, a.settings})
 	activity := service.NewActivity()
 	if a.uploads, err = service.NewUploads(filepath.Join(a.cfg.DataDir, "tmp", "uploads"), a.artifacts, signer, a.cfg.URL); err != nil {
 		return err
 	}
-	oauthServer := oauth.New(st, a.cfg.BaseURL.String(), a.cfg.URL("/mcp"), audit)
+	oauthServer := oauth.New(permittedUsers{st, a.settings}, a.cfg.BaseURL.String(), a.cfg.URL("/mcp"), audit)
 	mcp := mcpserver.New(mcpserver.Deps{
 		Artifacts:           a.artifacts,
 		Tags:                tags,

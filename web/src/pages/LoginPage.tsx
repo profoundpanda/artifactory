@@ -16,7 +16,11 @@ export function LoginPage() {
       <Card className="space-y-5 p-6">
         <div>
           <h1 className="text-lg font-semibold">Sign in</h1>
-          <p className="mt-1 text-sm text-zinc-500">Use your work account to see and publish your team's artifacts.</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            {session?.signInDomains?.length
+              ? `Use your ${session.signInDomains.map((d) => `@${d}`).join(' or ')} account to see and publish your team's artifacts.`
+              : "Use your work account to see and publish your team's artifacts."}
+          </p>
         </div>
         <ErrorBanner error={error} />
         {session?.setupNeeded ? (

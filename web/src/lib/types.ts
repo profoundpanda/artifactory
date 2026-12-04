@@ -28,6 +28,7 @@ export interface SessionView {
   user: User | null
   providers: Provider[]
   setupNeeded: boolean
+  signInDomains?: string[]
   contentDomain: string
   baseUrl: string
 }
@@ -46,6 +47,7 @@ export interface SetupStatus {
   googleConfigured: boolean
   googleReady: boolean
   allowedDomains: string[]
+  domainsPinned: boolean
   redirectUri: string
 }
 

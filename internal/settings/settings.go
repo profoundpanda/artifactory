@@ -49,12 +49,15 @@ type Backup struct {
 }
 
 type Settings struct {
-	Google         Google             `json:"-"`
-	AllowedDomains []string           `json:"allowedDomains"`
-	DefaultAccess  domain.AccessLevel `json:"defaultAccess"`
-	SessionDays    int                `json:"sessionDays"`
-	Limits         Limits             `json:"limits"`
-	Backup         Backup             `json:"backup"`
+	Google         Google   `json:"-"`
+	AllowedDomains []string `json:"allowedDomains"`
+	// DomainsPinned means AllowedDomains comes from POSTVIEW_ALLOWED_DOMAINS: only
+	// those addresses may sign in at all, and the admin panel can't change it.
+	DomainsPinned bool               `json:"domainsPinned"`
+	DefaultAccess domain.AccessLevel `json:"defaultAccess"`
+	SessionDays   int                `json:"sessionDays"`
+	Limits        Limits             `json:"limits"`
+	Backup        Backup             `json:"backup"`
 }
 
 func Defaults() Settings {
@@ -88,12 +91,21 @@ func (s Settings) DomainAllowed(email string) bool {
 	return false
 }
 
+// EmailPermitted reports whether an address may sign in at all. Without pinned
+// domains anyone may, subject to invites and the allowed domains.
+func (s Settings) EmailPermitted(email string) bool {
+	return !s.DomainsPinned || s.DomainAllowed(email)
+}
+
 // Secrets come only from the environment. Their fields are excluded from JSON,
 // so they are never stored in the database, included in backups or returned by the API.
 type Secrets struct {
 	Google            Google
 	S3AccessKeyID     string
 	S3SecretAccessKey string
+	// Domains, when set, pins the allowed email domains. It isn't secret, but like
+	// the secrets it comes only from the environment.
+	Domains []string
 }
 
 type Service struct {
@@ -135,6 +147,9 @@ func (s *Service) Update(ctx context.Context, fn func(*Settings) error) (Setting
 	if err := fn(&current); err != nil {
 		return Settings{}, err
 	}
+	if current.DomainsPinned {
+		current.AllowedDomains, current.DomainsPinned = loaded.AllowedDomains, false
+	}
 	raw, err := json.Marshal(current)
 	if err != nil {
 		return Settings{}, err
@@ -143,7 +158,7 @@ func (s *Service) Update(ctx context.Context, fn func(*Settings) error) (Setting
 		return Settings{}, err
 	}
 	s.cached = &current
-	return current, nil
+	return s.withSecrets(current), nil
 }
 
 func (s *Service) load(ctx context.Context) (Settings, error) {
@@ -159,5 +174,8 @@ func (s *Service) withSecrets(in Settings) Settings {
 	in.Google = s.secrets.Google
 	in.Backup.Target.AccessKeyID = s.secrets.S3AccessKeyID
 	in.Backup.Target.SecretAccessKey = s.secrets.S3SecretAccessKey
+	if len(s.secrets.Domains) > 0 {
+		in.AllowedDomains, in.DomainsPinned = s.secrets.Domains, true
+	}
 	return in
 }
