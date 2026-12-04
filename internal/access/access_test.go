@@ -26,6 +26,7 @@ func TestMatrix(t *testing.T) {
 
 	// expected[level][principal] = "vwm" flags for view/write/manage.
 	expected := map[domain.AccessLevel]map[string]string{
+		domain.AccessPrivate:        {"anonymous": "", "unlocked": "", "member": "", "owner": "vwm", "admin": "vwm", "disabled": ""},
 		domain.AccessPublic:         {"anonymous": "v", "unlocked": "v", "member": "v", "owner": "vwm", "admin": "vwm", "disabled": "v"},
 		domain.AccessPublicPassword: {"anonymous": "", "unlocked": "v", "member": "v", "owner": "vwm", "admin": "vwm", "disabled": ""},
 		domain.AccessInternalView:   {"anonymous": "", "unlocked": "", "member": "v", "owner": "vwm", "admin": "vwm", "disabled": ""},

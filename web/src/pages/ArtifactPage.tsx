@@ -102,6 +102,7 @@ export function ArtifactPage() {
           </div>
           <CopyLine value={a.url} />
           <p className="text-xs text-zinc-500">
+            {a.access === 'private' && 'Only you and admins can open it.'}
             {a.access === 'public' && 'Anyone with this link can open it.'}
             {a.access === 'public_password' && 'Anyone with this link and the password can open it.'}
             {a.access === 'internal_view' && 'People who sign in to this instance can open it.'}

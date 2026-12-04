@@ -14,6 +14,7 @@ Updating:
 - To change an artifact you already published in this conversation, pass its slug as "artifact" with mode "overwrite" for small fixes, or mode "new" to keep the previous version available. When unsure, or when the person asks for a new version, use "new".
 
 Access (who can open the link):
+- private: only the owner (and administrators) can open it.
 - internal_view (default): signed-in members of this organisation can view.
 - internal_write: members can also publish new versions.
 - public_password: anyone with the link and the password.

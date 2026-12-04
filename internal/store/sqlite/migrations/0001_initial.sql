@@ -41,7 +41,7 @@ create table artifacts (
   title              text not null,
   kind               text not null default '',
   owner_id           text not null references users(id),
-  access             text not null check (access in ('public', 'public_password', 'internal_view', 'internal_write')),
+  access             text not null check (access in ('private', 'public', 'public_password', 'internal_view', 'internal_write')),
   password_hash      text not null default '',
   current_version_id text,
   created_at         text not null,

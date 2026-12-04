@@ -96,6 +96,7 @@ Each artifact has one `access` value and one `owner_id`.
 
 | Level | Anonymous | Member (not owner) | Owner / admin |
 |---|---|---|---|
+| `private` | — | — | manage |
 | `public` | view | view | manage |
 | `public_password` | view after password | view (no password) | manage |
 | `internal_view` *(default)* | — | view | manage |
