@@ -20,7 +20,7 @@ RUN go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
 COPY --from=jsruntime /src/jsruntime/dist ./jsruntime/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/profoundpanda/postview-oss/internal/version.Version=${VERSION}" -o /out/postview ./cmd/postview
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/profoundpanda/postview/internal/version.Version=${VERSION}" -o /out/postview ./cmd/postview
 
 FROM alpine:3.22
 # Build with --build-arg WITH_OFFICE=true to preview .pptx decks in the browser

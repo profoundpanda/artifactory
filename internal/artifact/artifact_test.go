@@ -10,7 +10,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 type memSource map[string][]byte

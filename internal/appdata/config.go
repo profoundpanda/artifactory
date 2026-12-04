@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 // Level says who may perform an operation on a collection.

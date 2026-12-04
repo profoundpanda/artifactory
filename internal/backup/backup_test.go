@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/appdata"
-	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview/internal/appdata"
+	blobfs "github.com/profoundpanda/postview/internal/blob/fs"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/store/sqlite"
 )
 
 func TestBackupAndRestore(t *testing.T) {

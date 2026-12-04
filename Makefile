@@ -1,5 +1,5 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X github.com/profoundpanda/postview-oss/internal/version.Version=$(VERSION)
+LDFLAGS := -s -w -X github.com/profoundpanda/postview/internal/version.Version=$(VERSION)
 
 .PHONY: build web runtime test lint dev docker clean
 

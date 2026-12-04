@@ -1,5 +1,5 @@
 package main
 
-import "github.com/profoundpanda/postview-oss/internal/cli"
+import "github.com/profoundpanda/postview/internal/cli"
 
 func main() { cli.Execute() }

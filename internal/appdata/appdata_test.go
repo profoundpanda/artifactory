@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 const artifact = "01a22800-0000-7000-8000-000000000001"

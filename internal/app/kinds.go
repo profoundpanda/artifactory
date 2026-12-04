@@ -3,10 +3,10 @@ package app
 import (
 	"log/slog"
 
-	"github.com/profoundpanda/postview-oss/internal/artifact"
-	"github.com/profoundpanda/postview-oss/internal/artifact/office"
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/jsruntime"
+	"github.com/profoundpanda/postview/internal/artifact"
+	"github.com/profoundpanda/postview/internal/artifact/office"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/jsruntime"
 )
 
 // kinds lists artifact kinds in detection priority order.

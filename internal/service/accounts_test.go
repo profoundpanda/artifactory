@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/settings"
-	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/settings"
+	"github.com/profoundpanda/postview/internal/store/sqlite"
 )
 
 func newAccounts(t *testing.T) (*Accounts, *settings.Service) {

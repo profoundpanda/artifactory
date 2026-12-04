@@ -6,13 +6,13 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/oauth"
-	"github.com/profoundpanda/postview-oss/internal/service"
-	"github.com/profoundpanda/postview-oss/internal/settings"
+	"github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/oauth"
+	"github.com/profoundpanda/postview/internal/service"
+	"github.com/profoundpanda/postview/internal/settings"
 )
 
 type Deps struct {

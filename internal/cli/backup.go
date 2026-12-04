@@ -12,15 +12,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/profoundpanda/postview-oss/internal/appdata"
-	"github.com/profoundpanda/postview-oss/internal/backup"
-	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/internal/lock"
-	"github.com/profoundpanda/postview-oss/internal/service"
-	"github.com/profoundpanda/postview-oss/internal/settings"
-	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
-	"github.com/profoundpanda/postview-oss/internal/version"
+	"github.com/profoundpanda/postview/internal/appdata"
+	"github.com/profoundpanda/postview/internal/backup"
+	blobfs "github.com/profoundpanda/postview/internal/blob/fs"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/internal/lock"
+	"github.com/profoundpanda/postview/internal/service"
+	"github.com/profoundpanda/postview/internal/settings"
+	"github.com/profoundpanda/postview/internal/store/sqlite"
+	"github.com/profoundpanda/postview/internal/version"
 )
 
 const targetHelp = `a directory path, or s3://bucket/prefix (credentials from POSTVIEW_S3_ACCESS_KEY_ID,

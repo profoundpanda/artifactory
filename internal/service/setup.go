@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/settings"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/settings"
 )
 
 // ProbeSlug is a reserved artifact host used to check wildcard DNS and TLS.

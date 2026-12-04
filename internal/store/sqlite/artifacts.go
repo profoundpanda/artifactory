@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/sqlitex"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/sqlitex"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 const artifactSelect = `select a.id, a.slug, a.title, a.kind, a.owner_id, a.access, a.password_hash,

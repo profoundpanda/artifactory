@@ -3,10 +3,10 @@ package service
 import (
 	"context"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	"github.com/profoundpanda/postview-oss/internal/appdata"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/access"
+	"github.com/profoundpanda/postview/internal/appdata"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 // Data applies the access policy to an artifact's live data.

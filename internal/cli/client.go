@@ -14,9 +14,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/profoundpanda/postview-oss/internal/bundler"
-	"github.com/profoundpanda/postview-oss/internal/client"
-	"github.com/profoundpanda/postview-oss/internal/credentials"
+	"github.com/profoundpanda/postview/internal/bundler"
+	"github.com/profoundpanda/postview/internal/client"
+	"github.com/profoundpanda/postview/internal/credentials"
 )
 
 func loginCmd() *cobra.Command {

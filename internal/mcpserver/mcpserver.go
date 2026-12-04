@@ -9,11 +9,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	pvauth "github.com/profoundpanda/postview-oss/internal/auth"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/service"
-	"github.com/profoundpanda/postview-oss/internal/version"
+	"github.com/profoundpanda/postview/internal/access"
+	pvauth "github.com/profoundpanda/postview/internal/auth"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/service"
+	"github.com/profoundpanda/postview/internal/version"
 )
 
 type Deps struct {

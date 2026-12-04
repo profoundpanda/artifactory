@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/appdata"
-	"github.com/profoundpanda/postview-oss/internal/ratelimit"
-	"github.com/profoundpanda/postview-oss/internal/settings"
+	"github.com/profoundpanda/postview/internal/appdata"
+	"github.com/profoundpanda/postview/internal/ratelimit"
+	"github.com/profoundpanda/postview/internal/settings"
 )
 
 func (a *App) dataLimits(ctx context.Context) appdata.Limits {

@@ -1,6 +1,6 @@
 services:
   postview:
-    image: ghcr.io/profoundpanda/postview-oss:latest
+    image: ghcr.io/profoundpanda/postview:latest
     restart: unless-stopped
     env_file: .env
     volumes:

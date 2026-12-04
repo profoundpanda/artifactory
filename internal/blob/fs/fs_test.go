@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/profoundpanda/postview-oss/internal/blob"
+	"github.com/profoundpanda/postview/internal/blob"
 )
 
 func hashOf(s string) string {

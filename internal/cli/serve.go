@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/profoundpanda/postview-oss/internal/app"
-	"github.com/profoundpanda/postview-oss/internal/config"
+	"github.com/profoundpanda/postview/internal/app"
+	"github.com/profoundpanda/postview/internal/config"
 )
 
 func serveCmd() *cobra.Command {

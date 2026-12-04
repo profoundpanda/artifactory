@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/profoundpanda/postview-oss/internal/config"
+	"github.com/profoundpanda/postview/internal/config"
 )
 
 type contentSpy struct{ slug string }

@@ -4,11 +4,11 @@ import (
 	"context"
 	"slices"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	"github.com/profoundpanda/postview-oss/internal/diskguard"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/settings"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/access"
+	"github.com/profoundpanda/postview/internal/diskguard"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/settings"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 type Admin struct {

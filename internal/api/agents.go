@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/artifact"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/oauth"
+	"github.com/profoundpanda/postview/internal/artifact"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/oauth"
 )
 
 func (a *API) agentRoutes() []route {

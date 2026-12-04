@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/blob"
+	"github.com/profoundpanda/postview/internal/blob"
 )
 
 // Layout in a target:

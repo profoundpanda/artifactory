@@ -7,9 +7,9 @@ import (
 	"errors"
 	"io/fs"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/sqlitex"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/sqlitex"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 //go:embed migrations/*.sql

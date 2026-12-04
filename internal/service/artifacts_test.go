@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	"github.com/profoundpanda/postview-oss/internal/artifact"
-	blobfs "github.com/profoundpanda/postview-oss/internal/blob/fs"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/settings"
-	"github.com/profoundpanda/postview-oss/internal/store/sqlite"
+	"github.com/profoundpanda/postview/internal/access"
+	"github.com/profoundpanda/postview/internal/artifact"
+	blobfs "github.com/profoundpanda/postview/internal/blob/fs"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/settings"
+	"github.com/profoundpanda/postview/internal/store/sqlite"
 )
 
 type fixture struct {

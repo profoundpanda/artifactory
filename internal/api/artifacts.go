@@ -3,10 +3,10 @@ package api
 import (
 	"net/http"
 
-	"github.com/profoundpanda/postview-oss/internal/access"
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/service"
+	"github.com/profoundpanda/postview/internal/access"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/service"
 )
 
 func principal(r *http.Request) access.Principal { return access.For(userFrom(r)) }

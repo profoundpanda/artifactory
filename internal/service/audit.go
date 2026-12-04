@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 type Auditor struct{ store store.Audit }

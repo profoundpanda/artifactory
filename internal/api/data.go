@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/profoundpanda/postview-oss/internal/httpx"
+	"github.com/profoundpanda/postview/internal/httpx"
 )
 
 func (a *API) dataRoutes() []route {

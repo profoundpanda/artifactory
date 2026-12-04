@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/bundler"
+	"github.com/profoundpanda/postview/internal/bundler"
 )
 
 type Client struct {

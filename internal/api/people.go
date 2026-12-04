@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/service"
-	"github.com/profoundpanda/postview-oss/internal/store"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/service"
+	"github.com/profoundpanda/postview/internal/store"
 )
 
 func (a *API) listPeople(w http.ResponseWriter, r *http.Request) {

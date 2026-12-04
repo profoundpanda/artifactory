@@ -8,8 +8,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
+	"github.com/profoundpanda/postview/internal/domain"
+	"github.com/profoundpanda/postview/internal/httpx"
 )
 
 func (s *Server) serveReserved(w http.ResponseWriter, r *http.Request, a *domain.Artifact, rest string) {

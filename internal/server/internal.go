@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/profoundpanda/postview-oss/internal/config"
+	"github.com/profoundpanda/postview/internal/config"
 )
 
 // SlugExists reports whether a certificate should be issued for an artifact host.

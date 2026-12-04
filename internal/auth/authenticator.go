@@ -3,7 +3,7 @@ package auth
 import (
 	"net/http"
 
-	"github.com/profoundpanda/postview-oss/internal/domain"
+	"github.com/profoundpanda/postview/internal/domain"
 )
 
 // Authenticator identifies the user behind a request, returning nil when the

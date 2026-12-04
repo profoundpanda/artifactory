@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/profoundpanda/postview-oss/internal/config"
-	"github.com/profoundpanda/postview-oss/internal/httpx"
-	"github.com/profoundpanda/postview-oss/internal/version"
+	"github.com/profoundpanda/postview/internal/config"
+	"github.com/profoundpanda/postview/internal/httpx"
+	"github.com/profoundpanda/postview/internal/version"
 )
 
 type ReadyCheck func(ctx context.Context) error
