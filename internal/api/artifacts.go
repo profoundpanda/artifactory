@@ -22,6 +22,7 @@ func (a *API) artifactRoutes() []route {
 		{"DELETE /_api/artifacts/{ref}", a.authed(a.trashArtifact)},
 		{"POST /_api/artifacts/{ref}/untrash", a.authed(a.untrashArtifact)},
 		{"GET /_api/artifacts/{ref}/versions", a.authed(a.listVersions)},
+		{"GET /_api/artifacts/{ref}/password", a.authed(a.artifactPassword)},
 		{"POST /_api/artifacts/{ref}/restore", a.authed(a.restoreVersion)},
 		{"POST /_api/artifacts/{ref}/revisions/{rev}/restore", a.authed(a.restoreRevision)},
 	}
@@ -91,6 +92,11 @@ func (a *API) publish(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	httpx.JSON(w, status, res)
+}
+
+func (a *API) artifactPassword(w http.ResponseWriter, r *http.Request) {
+	password, err := a.Artifacts.RevealPassword(r.Context(), principal(r), r.PathValue("ref"))
+	respond(w, r, map[string]string{"password": password}, err)
 }
 
 func (a *API) getArtifact(w http.ResponseWriter, r *http.Request) {

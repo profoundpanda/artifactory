@@ -474,14 +474,18 @@ func (s *Artifacts) passwordFor(level domain.AccessLevel, password, currentHash,
 	return hash, sealed, nil
 }
 
-// RevealPassword lets an administrator read the password of a public, password-protected artifact.
+// RevealPassword returns the password of a public, password-protected artifact to a signed-in
+// member. Signing in already opens the artifact, so the password only matters for sharing it outside.
 func (s *Artifacts) RevealPassword(ctx context.Context, p access.Principal, ref string) (string, error) {
-	if !p.User.IsAdmin() {
-		return "", domain.NewError(domain.ErrForbidden, "only administrators can see artifact passwords")
+	if !p.Authenticated() {
+		return "", domain.ErrUnauthorized
 	}
 	a, err := s.Find(ctx, ref)
 	if err != nil {
 		return "", err
+	}
+	if !s.policy.Can(p, access.View, a) {
+		return "", notVisible(p)
 	}
 	if a.Access != domain.AccessPublicPassword {
 		return "", domain.NewError(domain.ErrInvalid, "this artifact is not password protected")

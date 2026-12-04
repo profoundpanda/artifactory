@@ -38,7 +38,7 @@ Only a few settings are environment variables: the hostnames and every secret. S
 | `POSTVIEW_DATA_DIR` | no | `/data` | Default `/data` in the Docker image |
 | `POSTVIEW_LISTEN` | no | `:8080` | Public HTTP listener (behind your proxy) |
 | `POSTVIEW_INTERNAL_LISTEN` | no | `:8081` | Endpoints for the proxy only (on-demand TLS check). Never expose it publicly |
-| `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions and encrypts artifact passwords so admins can look them up. If unset, one is generated in the data directory. Changing it signs everyone out, and admins can no longer see existing passwords |
+| `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions and encrypts artifact passwords so members can look them up. If unset, one is generated in the data directory. Changing it signs everyone out, and existing passwords can no longer be shown |
 | `POSTVIEW_GOOGLE_CLIENT_ID` / `POSTVIEW_GOOGLE_CLIENT_SECRET` | yes, outside local development | | Google OAuth client for sign-in (§4) |
 | `POSTVIEW_S3_ACCESS_KEY_ID` / `POSTVIEW_S3_SECRET_ACCESS_KEY` | for S3 backups | | Keys for the backup bucket chosen in Admin → Backups. Also used by `postview backup` and `postview restore` |
 | `POSTVIEW_OFFICE_CONVERTER` | no | `/usr/bin/soffice` | LibreOffice binary for deck previews. Found on `PATH` automatically; `off` disables previews |

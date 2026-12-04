@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { DataPanel } from '../components/DataPanel'
 import { EditableText, TagEditor } from '../components/Editable'
 import { KindIcon, kindLabels } from '../components/KindIcon'
+import { PasswordReveal } from '../components/PasswordReveal'
 import { PublishDialog } from '../components/PublishDialog'
 import { Avatar, Badge, Button, Card, ErrorBanner, Input, LinkButton, Select, Spinner } from '../components/ui'
 import { useSession } from '../context/session'
@@ -254,6 +255,7 @@ function ShareCard({ artifact: a, canManage, onPatch }: { artifact: Artifact; ca
           </span>
           {accessExplanations[shown]}
         </p>
+        {a.access === 'public_password' && a.hasPassword && !pending && <PasswordReveal artifactId={a.id} />}
         {canManage && shown === 'public_password' && (pending || a.hasPassword) && (
           <form
             className="flex max-w-md gap-2"

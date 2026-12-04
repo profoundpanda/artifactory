@@ -10,7 +10,7 @@ import (
 	"github.com/profoundpanda/postview/internal/domain"
 )
 
-func TestAdminsCanRevealArtifactPasswords(t *testing.T) {
+func TestMembersCanRevealArtifactPasswords(t *testing.T) {
 	f := newFixture(t)
 	admin := access.For(&domain.User{ID: "admin", Role: domain.RoleAdmin})
 
@@ -20,11 +20,14 @@ func TestAdminsCanRevealArtifactPasswords(t *testing.T) {
 	}
 	slug := res.Artifact.Slug
 
-	if _, err := f.svc.RevealPassword(f.ctx, f.owner, slug); !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("members must not reveal passwords, got %v", err)
+	for _, p := range []access.Principal{f.owner, f.member, admin} {
+		if got, err := f.svc.RevealPassword(f.ctx, p, slug); err != nil || got != "opensesame" {
+			t.Fatalf("got %q %v", got, err)
+		}
 	}
-	if got, err := f.svc.RevealPassword(f.ctx, admin, slug); err != nil || got != "opensesame" {
-		t.Fatalf("got %q %v", got, err)
+	unlocked := access.Principal{Unlocked: map[string]bool{res.Artifact.ID: true}}
+	if _, err := f.svc.RevealPassword(f.ctx, unlocked, slug); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("visitors who only know the password must not read it back, got %v", err)
 	}
 
 	title := "Deal room v2"
