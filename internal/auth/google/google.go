@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
 	"github.com/profoundpanda/postview-oss/internal/auth"
+	"github.com/profoundpanda/postview-oss/internal/domain"
 	"github.com/profoundpanda/postview-oss/internal/settings"
 )
 
@@ -70,8 +72,16 @@ func (p *Provider) Exchange(ctx context.Context, r *http.Request, req auth.Excha
 		EmailVerified bool   `json:"email_verified"`
 		Name          string `json:"name"`
 		Picture       string `json:"picture"`
+		HostedDomain  string `json:"hd"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
+		return nil, err
+	}
+	s, err := p.settings.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkHostedDomain(s, claims.Email, claims.HostedDomain); err != nil {
 		return nil, err
 	}
 	return &auth.Identity{
@@ -117,4 +127,18 @@ func (p *Provider) discover(ctx context.Context) (*oidc.Provider, error) {
 	}
 	p.oidc = provider
 	return provider, nil
+}
+
+// checkHostedDomain admits an address on an allowed domain only from that
+// domain's Google Workspace. A personal Google account can be registered with
+// a work address, and email_verified alone doesn't show the company manages it.
+func checkHostedDomain(s settings.Settings, email, hd string) error {
+	if !s.DomainAllowed(email) {
+		return nil
+	}
+	domainPart := email[strings.LastIndex(email, "@")+1:]
+	if !strings.EqualFold(hd, domainPart) {
+		return domain.NewError(domain.ErrForbidden, "sign in with your "+strings.ToLower(domainPart)+" Google Workspace account, not a personal Google account")
+	}
+	return nil
 }

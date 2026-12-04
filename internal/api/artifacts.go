@@ -21,7 +21,6 @@ func (a *API) artifactRoutes() []route {
 		{"PATCH /_api/artifacts/{ref}", a.authed(a.updateArtifact)},
 		{"DELETE /_api/artifacts/{ref}", a.authed(a.trashArtifact)},
 		{"POST /_api/artifacts/{ref}/untrash", a.authed(a.untrashArtifact)},
-		{"DELETE /_api/artifacts/{ref}/purge", a.authed(a.purgeArtifact)},
 		{"GET /_api/artifacts/{ref}/versions", a.authed(a.listVersions)},
 		{"POST /_api/artifacts/{ref}/restore", a.authed(a.restoreVersion)},
 		{"POST /_api/artifacts/{ref}/revisions/{rev}/restore", a.authed(a.restoreRevision)},
@@ -118,15 +117,11 @@ func (a *API) updateArtifact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) trashArtifact(w http.ResponseWriter, r *http.Request) {
-	a.noContent(w, r, a.Artifacts.Trash(r.Context(), principal(r), r.PathValue("ref")))
+	a.noContent(w, r, a.Artifacts.Archive(r.Context(), principal(r), r.PathValue("ref")))
 }
 
 func (a *API) untrashArtifact(w http.ResponseWriter, r *http.Request) {
-	a.noContent(w, r, a.Artifacts.Untrash(r.Context(), principal(r), r.PathValue("ref")))
-}
-
-func (a *API) purgeArtifact(w http.ResponseWriter, r *http.Request) {
-	a.noContent(w, r, a.Artifacts.Purge(r.Context(), principal(r), r.PathValue("ref")))
+	a.noContent(w, r, a.Artifacts.Unarchive(r.Context(), principal(r), r.PathValue("ref")))
 }
 
 func (a *API) noContent(w http.ResponseWriter, r *http.Request, err error) {

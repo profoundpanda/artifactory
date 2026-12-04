@@ -23,10 +23,25 @@ func TestLoadRejectsBadValues(t *testing.T) {
 		{"POSTVIEW_BASE_URL": "https://example.com/app"},
 		{"POSTVIEW_BASE_URL": "https://a.example.com", "POSTVIEW_CONTENT_DOMAIN": "example.com"},
 		{"POSTVIEW_BASE_URL": "https://a.example.com", "POSTVIEW_CONTENT_DOMAIN": "x.com", "POSTVIEW_DEV_LOGIN": "true"},
+		{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": ":8080"},
+		{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": "0.0.0.0:8080"},
 	}
 	for _, c := range cases {
 		if _, err := Load(env(c)); err == nil {
 			t.Errorf("expected error for %v", c)
 		}
+	}
+}
+
+func TestDevLoginListensOnLoopback(t *testing.T) {
+	cfg, err := Load(env(map[string]string{"POSTVIEW_DEV_LOGIN": "true"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ListenAddr != "127.0.0.1:8080" {
+		t.Fatalf("dev login should default to a loopback listener, got %q", cfg.ListenAddr)
+	}
+	if _, err := Load(env(map[string]string{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": "[::1]:9000"})); err != nil {
+		t.Fatalf("IPv6 loopback should be allowed: %v", err)
 	}
 }

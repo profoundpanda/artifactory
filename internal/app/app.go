@@ -168,7 +168,7 @@ func (a *App) init(ctx context.Context) error {
 		Sessions:  sessions,
 		Handoff:   handoff,
 		Providers: auth.NewRegistry(providers...),
-		Authn:     auth.Chain(bearer, sessions),
+		Authn:     auth.Chain(bearer.APIKeysOnly(), sessions),
 		Accounts:  a.accounts,
 		Audit:     audit,
 		Setup:     service.NewSetup(a.cfg, a.accounts, a.settings),
@@ -197,7 +197,7 @@ func (a *App) init(ctx context.Context) error {
 	a.handler = server.New(a.cfg, mux, contentServer, a.ready)
 	a.jobs = append(a.jobs,
 		job{name: "expire-sessions", interval: time.Hour, run: a.expireCredentials},
-		job{name: "empty-trash", interval: 6 * time.Hour, run: a.emptyTrash},
+		job{name: "prune-revisions", interval: 6 * time.Hour, run: a.pruneRevisions},
 		job{name: "sweep-uploads", interval: 15 * time.Minute, run: a.uploads.Sweep},
 		job{name: "scheduled-backup", interval: 10 * time.Minute, run: a.backups.RunIfDue},
 		job{name: "collect-files", interval: 24 * time.Hour, run: a.collectGarbage},
@@ -230,17 +230,10 @@ func (a *App) expireCredentials(ctx context.Context) error {
 	return errors.Join(a.store.DeleteExpiredSessions(ctx, now), a.store.DeleteExpiredOAuth(ctx, now))
 }
 
-const (
-	trashRetention    = 7 * 24 * time.Hour
-	revisionRetention = 30 * 24 * time.Hour
-)
+const revisionRetention = 30 * 24 * time.Hour
 
-func (a *App) emptyTrash(ctx context.Context) error {
-	now := time.Now()
-	return errors.Join(
-		a.artifacts.PurgeTrash(ctx, now.Add(-trashRetention)),
-		a.store.DeleteRevisionsBefore(ctx, now.Add(-revisionRetention)),
-	)
+func (a *App) pruneRevisions(ctx context.Context) error {
+	return a.store.DeleteRevisionsBefore(ctx, time.Now().Add(-revisionRetention))
 }
 
 func (a *App) collectGarbage(ctx context.Context) error {

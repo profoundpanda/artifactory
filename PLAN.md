@@ -158,7 +158,7 @@ Every content-origin page can load the data SDK (§7). The `react`, `html` and `
 
 ### 6.4 MCP tools (v1)
 
-`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts`, `get_artifact` (versions, access, link), `set_access` (level and optional password), `restore_version`, `delete_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
+`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts`, `get_artifact` (versions, access, link), `set_access` (level and optional password), `restore_version`, `archive_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
 
 ---
 
@@ -301,7 +301,7 @@ Settings live in `meta.db`, and changes take effect without a restart.
 - App databases open lazily and are held in an LRU pool; idle ones are checkpointed and closed.
 - Graceful shutdown checkpoints everything.
 - A disk-space guard rejects writes before the disk fills.
-- Deleted artifacts are kept in trash for 7 days.
+- Artifacts are archived, never deleted. An owner or admin can restore an archived artifact at any time.
 - `postview backup` / `postview restore` use `VACUUM INTO` plus incremental blob copies.
 - `/healthz` and `/readyz`.
 

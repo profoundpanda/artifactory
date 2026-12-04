@@ -32,7 +32,7 @@ export function ArtifactsTab() {
     <div className="space-y-3">
       <ErrorBanner error={error} />
       <p className="text-sm text-zinc-500">
-        {rows.length} artifacts using {bytes(total)}. Trashed artifacts are on the <Link to="/" className="underline">Artifacts</Link> page under Trash.
+        {rows.length} artifacts using {bytes(total)}. Archived artifacts are on the <Link to="/" className="underline">Artifacts</Link> page under Archived.
       </p>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-sm">
