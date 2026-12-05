@@ -148,6 +148,7 @@ func (a *App) init(ctx context.Context) error {
 		ResourceMetadataURL: oauthServer.ResourceMetadataURL(),
 		DashboardURL:        a.cfg.URL,
 		Activity:            activity,
+		DeckPreviews:        conv != nil,
 	})
 
 	contentServer := content.New(content.Deps{
