@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ type SetupStatus struct {
 	GoogleConfigured bool     `json:"googleConfigured"`
 	GoogleReady      bool     `json:"googleReady"`
 	AllowedDomains   []string `json:"allowedDomains"`
+	DomainsPinned    bool     `json:"domainsPinned"`
 	RedirectURI      string   `json:"redirectUri"`
 }
 
@@ -65,6 +67,7 @@ func (s *Setup) Status(ctx context.Context, token string) (*SetupStatus, error) 
 		GoogleConfigured: cfg.Google.Configured(),
 		GoogleReady:      cfg.Google.Configured() || s.cfg.DevLogin,
 		AllowedDomains:   cfg.AllowedDomains,
+		DomainsPinned:    cfg.DomainsPinned,
 		RedirectURI:      s.cfg.URL("/auth/google/callback"),
 	}, nil
 }
@@ -83,6 +86,9 @@ func (s *Setup) Save(ctx context.Context, in SetupInput) error {
 			domains, err := NormalizeDomains(in.AllowedDomains)
 			if err != nil {
 				return err
+			}
+			if st.DomainsPinned && !slices.Equal(domains, st.AllowedDomains) {
+				return domain.NewError(domain.ErrInvalid, "the allowed email domains are set by POSTVIEW_ALLOWED_DOMAINS; change it there")
 			}
 			st.AllowedDomains = domains
 		}

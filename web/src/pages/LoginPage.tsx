@@ -16,17 +16,24 @@ export function LoginPage() {
       <Card className="space-y-5 p-6">
         <div>
           <h1 className="text-lg font-semibold">Sign in</h1>
-          <p className="mt-1 text-sm text-zinc-500">Use your work account to see and publish your team's artifacts.</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            {session?.signInDomains?.length
+              ? `Use your ${session.signInDomains.map((d) => `@${d}`).join(' or ')} account to see and publish your team's artifacts.`
+              : "Use your work account to see and publish your team's artifacts."}
+          </p>
         </div>
         <ErrorBanner error={error} />
         {session?.setupNeeded ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            This instance hasn't been set up yet. Open the setup link printed in the server logs.
-          </p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">This instance hasn't been set up yet. Open the setup link printed in the server logs.</p>
         ) : session?.providers.length ? (
           <div className="space-y-2">
             {session.providers.map((p) => (
-              <LinkButton key={p.id} href={`${p.startUrl}?next=${encodeURIComponent(next)}`} variant={p.id === 'google' ? 'primary' : 'secondary'} className="w-full">
+              <LinkButton
+                key={p.id}
+                href={`${p.startUrl}?next=${encodeURIComponent(next)}`}
+                variant={p.id === 'google' ? 'primary' : 'secondary'}
+                className="w-full"
+              >
                 Continue with {p.name}
               </LinkButton>
             ))}

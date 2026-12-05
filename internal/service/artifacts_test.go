@@ -14,6 +14,7 @@ import (
 
 	"github.com/profoundpanda/postview/internal/access"
 	"github.com/profoundpanda/postview/internal/artifact"
+	"github.com/profoundpanda/postview/internal/auth"
 	blobfs "github.com/profoundpanda/postview/internal/blob/fs"
 	"github.com/profoundpanda/postview/internal/domain"
 	"github.com/profoundpanda/postview/internal/settings"
@@ -46,6 +47,7 @@ func newFixture(t *testing.T) *fixture {
 		Settings:   settings.NewService(st, settings.Secrets{}),
 		Audit:      NewAuditor(st),
 		ContentURL: func(slug string) string { return "https://" + slug + ".content.test" },
+		Sealer:     auth.NewSealer([]byte("test secret")),
 	})
 	return &fixture{svc: svc, owner: access.For(owner), member: access.For(member), ctx: ctx}
 }

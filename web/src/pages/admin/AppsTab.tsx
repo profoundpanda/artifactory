@@ -13,7 +13,14 @@ interface Client {
 export function AppsTab() {
   const [clients, setClients] = useState<Client[] | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const load = useCallback(() => api.get<{ clients: Client[] }>('/_api/oauth/clients').then((r) => setClients(r.clients ?? [])).catch(setError), [])
+  const load = useCallback(
+    () =>
+      api
+        .get<{ clients: Client[] }>('/_api/oauth/clients')
+        .then((r) => setClients(r.clients ?? []))
+        .catch(setError),
+    [],
+  )
   useEffect(() => {
     load()
   }, [load])

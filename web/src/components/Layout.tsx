@@ -21,6 +21,9 @@ export function Layout() {
             <NavLink to="/" end className={linkClass}>
               Artifacts
             </NavLink>
+            <NavLink to="/tags" className={linkClass}>
+              Tags
+            </NavLink>
             <NavLink to="/connect" className={linkClass}>
               Connect
             </NavLink>
@@ -34,7 +37,13 @@ export function Layout() {
             <div className="flex items-center gap-2">
               <Avatar name={user.name || user.email} src={user.avatarUrl} />
               <span className="hidden text-sm text-zinc-600 sm:inline dark:text-zinc-400">{user.email}</span>
-              <button onClick={signOut} className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Sign out" title="Sign out">
+              <button
+                type="button"
+                onClick={signOut}
+                className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Sign out"
+                title="Sign out"
+              >
                 <LogOut size={16} />
               </button>
             </div>

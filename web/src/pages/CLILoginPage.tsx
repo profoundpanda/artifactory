@@ -30,10 +30,12 @@ export function CLILoginPage() {
             <div>
               <h1 className="text-lg font-semibold">Sign in the command line?</h1>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                The <code className="font-mono">postview</code> command{device ? ` on ${device}` : ''} will publish as <strong>{session?.user?.email}</strong>. Only continue if you just ran{' '}
-                <code className="font-mono">postview login</code>.
+                The <code className="font-mono">postview</code> command{device ? ` on ${device}` : ''} will publish as <strong>{session?.user?.email}</strong>.
+                Only continue if you just ran <code className="font-mono">postview login</code>.
               </p>
-              <p className="mt-3 font-mono text-sm tracking-wider">{code.slice(0, 4).toUpperCase()}-{code.slice(4, 8).toUpperCase()}</p>
+              <p className="mt-3 font-mono text-sm tracking-wider">
+                {code.slice(0, 4).toUpperCase()}-{code.slice(4, 8).toUpperCase()}
+              </p>
             </div>
             <Button
               className="w-full"

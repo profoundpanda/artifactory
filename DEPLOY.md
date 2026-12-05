@@ -38,8 +38,9 @@ Only a few settings are environment variables: the hostnames and every secret. S
 | `POSTVIEW_DATA_DIR` | no | `/data` | Default `/data` in the Docker image |
 | `POSTVIEW_LISTEN` | no | `:8080` | Public HTTP listener (behind your proxy) |
 | `POSTVIEW_INTERNAL_LISTEN` | no | `:8081` | Endpoints for the proxy only (on-demand TLS check). Never expose it publicly |
-| `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions. If unset, one is generated in the data directory |
+| `POSTVIEW_SECRET` | no | 64 random hex chars | Signs sessions and encrypts artifact passwords so members can look them up. If unset, one is generated in the data directory. Changing it signs everyone out, and existing passwords can no longer be shown |
 | `POSTVIEW_GOOGLE_CLIENT_ID` / `POSTVIEW_GOOGLE_CLIENT_SECRET` | yes, outside local development | | Google OAuth client for sign-in (§4) |
+| `POSTVIEW_ALLOWED_DOMAINS` | no | `example.com` | Comma-separated. Only these email domains can sign in, even with an invite, and they join without one. Existing sessions and keys for other addresses stop working. Unset, the domains are managed in Admin → Settings and invites can admit anyone |
 | `POSTVIEW_S3_ACCESS_KEY_ID` / `POSTVIEW_S3_SECRET_ACCESS_KEY` | for S3 backups | | Keys for the backup bucket chosen in Admin → Backups. Also used by `postview backup` and `postview restore` |
 | `POSTVIEW_OFFICE_CONVERTER` | no | `/usr/bin/soffice` | LibreOffice binary for deck previews. Found on `PATH` automatically; `off` disables previews |
 
@@ -102,7 +103,7 @@ Expect a few seconds of downtime. Migrations run automatically on start.
    - Add the authorised redirect URI `https://postview.example.com/auth/google/callback`, using your base URL.
    - If you use Google Workspace, set the OAuth consent screen's user type to **Internal**, so only your organization's accounts can sign in.
    - Put the client ID and secret in `.env` as `POSTVIEW_GOOGLE_CLIENT_ID` and `POSTVIEW_GOOGLE_CLIENT_SECRET`. If you add them later, restart Postview.
-4. Optionally enter the email domains whose members may sign in without an invite, for example `example.com`.
+4. Optionally enter the email domains whose members may sign in without an invite, for example `example.com`. If `POSTVIEW_ALLOWED_DOMAINS` is set, the wizard shows it instead, and only those addresses can sign in.
 5. Sign in with Google. The first account to sign in through the wizard becomes the admin.
 6. Share `https://postview.example.com/connect` with your team. It explains how to add Postview to Claude, ChatGPT, Codex and other assistants.
 

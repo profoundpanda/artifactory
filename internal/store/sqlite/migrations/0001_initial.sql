@@ -39,10 +39,12 @@ create table artifacts (
   id                 text primary key,
   slug               text not null unique,
   title              text not null,
+  description        text not null default '',
   kind               text not null default '',
   owner_id           text not null references users(id),
   access             text not null check (access in ('private', 'public', 'public_password', 'internal_view', 'internal_write')),
   password_hash      text not null default '',
+  password_sealed    text not null default '',
   current_version_id text,
   created_at         text not null,
   updated_at         text not null,
@@ -50,6 +52,18 @@ create table artifacts (
 );
 create index artifacts_owner on artifacts(owner_id);
 create index artifacts_updated on artifacts(updated_at);
+
+create table tags (
+  name       text primary key,
+  created_at text not null
+);
+
+create table artifact_tags (
+  artifact_id text not null references artifacts(id) on delete cascade,
+  tag         text not null references tags(name) on update cascade on delete cascade,
+  primary key (artifact_id, tag)
+);
+create index artifact_tags_tag on artifact_tags(tag);
 
 create table versions (
   id          text primary key,

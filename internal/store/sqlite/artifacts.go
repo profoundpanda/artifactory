@@ -12,27 +12,33 @@ import (
 	"github.com/profoundpanda/postview/internal/store"
 )
 
-const artifactSelect = `select a.id, a.slug, a.title, a.kind, a.owner_id, a.access, a.password_hash,
-	coalesce(a.current_version_id, ''), coalesce(v.number, 0), a.created_at, a.updated_at, a.deleted_at
+// Tag names can't contain commas, so group_concat round-trips them.
+const artifactSelect = `select a.id, a.slug, a.title, a.description, a.kind, a.owner_id, a.access, a.password_hash, a.password_sealed,
+	coalesce(a.current_version_id, ''), coalesce(v.number, 0), a.created_at, a.updated_at, a.deleted_at,
+	coalesce((select group_concat(tag, ',') from (select tag from artifact_tags where artifact_id = a.id order by tag)), '')
 	from artifacts a left join versions v on v.id = a.current_version_id`
 
 func scanArtifact(r scanner) (*domain.Artifact, error) {
 	var a domain.Artifact
-	var created, updated string
+	var created, updated, tags string
 	var deleted sql.NullString
-	err := r.Scan(&a.ID, &a.Slug, &a.Title, &a.Kind, &a.OwnerID, &a.Access, &a.PasswordHash,
-		&a.CurrentVersionID, &a.CurrentVersion, &created, &updated, &deleted)
+	err := r.Scan(&a.ID, &a.Slug, &a.Title, &a.Description, &a.Kind, &a.OwnerID, &a.Access, &a.PasswordHash, &a.PasswordSealed,
+		&a.CurrentVersionID, &a.CurrentVersion, &created, &updated, &deleted, &tags)
 	if err != nil {
 		return nil, notFound(err)
+	}
+	a.Tags = []string{}
+	if tags != "" {
+		a.Tags = strings.Split(tags, ",")
 	}
 	a.CreatedAt, a.UpdatedAt, a.DeletedAt = sqlitex.ParseTime(created), sqlitex.ParseTime(updated), sqlitex.ParseTimePtr(deleted)
 	return &a, nil
 }
 
 func (s *Store) CreateArtifact(ctx context.Context, a *domain.Artifact) error {
-	_, err := s.q.ExecContext(ctx, `insert into artifacts (id, slug, title, kind, owner_id, access, password_hash, current_version_id, created_at, updated_at)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Slug, a.Title, a.Kind, a.OwnerID, a.Access, a.PasswordHash, nullable(a.CurrentVersionID),
+	_, err := s.q.ExecContext(ctx, `insert into artifacts (id, slug, title, description, kind, owner_id, access, password_hash, password_sealed, current_version_id, created_at, updated_at)
+		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, a.PasswordSealed, nullable(a.CurrentVersionID),
 		sqlitex.FormatTime(a.CreatedAt), sqlitex.FormatTime(a.UpdatedAt))
 	return err
 }
@@ -62,10 +68,16 @@ func (s *Store) ListArtifacts(ctx context.Context, f store.ArtifactFilter) ([]do
 		where = append(where, "a.owner_id = ?")
 		args = append(args, f.OwnerID)
 	}
-	if f.Search != "" {
-		where = append(where, "(a.title like ? or a.slug like ?)")
-		like := "%" + f.Search + "%"
-		args = append(args, like, like)
+	for _, word := range strings.Fields(f.Search) {
+		where = append(where, `(a.title like ? escape '\' or a.slug like ? escape '\' or a.description like ? escape '\'
+			or exists (select 1 from artifact_tags t where t.artifact_id = a.id and t.tag like ? escape '\')
+			or exists (select 1 from users u where u.id = a.owner_id and (u.name like ? escape '\' or u.email like ? escape '\')))`)
+		like := "%" + likeEscaper.Replace(word) + "%"
+		args = append(args, like, like, like, like, like, like)
+	}
+	for _, tag := range f.Tags {
+		where = append(where, "exists (select 1 from artifact_tags t where t.artifact_id = a.id and t.tag = ?)")
+		args = append(args, tag)
 	}
 	q := artifactSelect
 	if len(where) > 0 {
@@ -88,11 +100,25 @@ func (s *Store) ListArtifacts(ctx context.Context, f store.ArtifactFilter) ([]do
 }
 
 func (s *Store) UpdateArtifact(ctx context.Context, a *domain.Artifact) error {
-	_, err := s.q.ExecContext(ctx, `update artifacts set slug = ?, title = ?, kind = ?, owner_id = ?, access = ?, password_hash = ?,
+	_, err := s.q.ExecContext(ctx, `update artifacts set slug = ?, title = ?, description = ?, kind = ?, owner_id = ?, access = ?, password_hash = ?, password_sealed = ?,
 		current_version_id = ?, updated_at = ?, deleted_at = ? where id = ?`,
-		a.Slug, a.Title, a.Kind, a.OwnerID, a.Access, a.PasswordHash, nullable(a.CurrentVersionID),
+		a.Slug, a.Title, a.Description, a.Kind, a.OwnerID, a.Access, a.PasswordHash, a.PasswordSealed, nullable(a.CurrentVersionID),
 		sqlitex.FormatTime(a.UpdatedAt), sqlitex.FormatTimePtr(a.DeletedAt), a.ID)
 	return err
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+func (s *Store) SetArtifactTags(ctx context.Context, artifactID string, tags []string) error {
+	if _, err := s.q.ExecContext(ctx, `delete from artifact_tags where artifact_id = ?`, artifactID); err != nil {
+		return err
+	}
+	for _, t := range tags {
+		if _, err := s.q.ExecContext(ctx, `insert into artifact_tags (artifact_id, tag) values (?, ?) on conflict do nothing`, artifactID, t); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) DeleteArtifact(ctx context.Context, id string) error {

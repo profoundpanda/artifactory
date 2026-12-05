@@ -40,11 +40,16 @@ func (p *Provider) AuthURL(ctx context.Context, req auth.AuthRequest) (string, e
 	if err != nil {
 		return "", err
 	}
-	return cfg.AuthCodeURL(req.State,
+	opts := []oauth2.AuthCodeOption{
 		oauth2.SetAuthURLParam("code_challenge", req.CodeChallenge),
 		oauth2.SetAuthURLParam("code_challenge_method", "S256"),
 		oauth2.SetAuthURLParam("prompt", "select_account"),
-	), nil
+	}
+	// hd only narrows Google's account chooser; Exchange still checks the domain.
+	if s, err := p.settings.Get(ctx); err == nil && s.DomainsPinned && len(s.AllowedDomains) == 1 {
+		opts = append(opts, oauth2.SetAuthURLParam("hd", s.AllowedDomains[0]))
+	}
+	return cfg.AuthCodeURL(req.State, opts...), nil
 }
 
 func (p *Provider) Exchange(ctx context.Context, r *http.Request, req auth.ExchangeRequest) (*auth.Identity, error) {

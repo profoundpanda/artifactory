@@ -26,11 +26,15 @@ const clients = [
     name: 'Claude',
     steps: (url: string) => (
       <ol className="list-decimal space-y-1.5 pl-5">
-        <li>In Claude (desktop app, web or Cowork) open <strong>Settings → Connectors</strong>.</li>
+        <li>
+          In Claude (desktop app, web or Cowork) open <strong>Settings → Connectors</strong>.
+        </li>
         <li>
           Choose <strong>Add custom connector</strong>, name it <em>Postview</em> and paste <code className="break-all font-mono text-xs">{url}</code>.
         </li>
-        <li>Select <strong>Connect</strong> and sign in with your work account when asked.</li>
+        <li>
+          Select <strong>Connect</strong> and sign in with your work account when asked.
+        </li>
         <li>In a chat, ask Claude to “publish this to Postview”.</li>
       </ol>
     ),
@@ -55,7 +59,9 @@ const clients = [
     name: 'Codex',
     steps: (url: string) => (
       <div className="space-y-2">
-        <p>Add this to <code className="font-mono text-xs">~/.codex/config.toml</code>, then sign in when Codex prompts you:</p>
+        <p>
+          Add this to <code className="font-mono text-xs">~/.codex/config.toml</code>, then sign in when Codex prompts you:
+        </p>
         <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{`[mcp_servers.postview]\nurl = "${url}"`}</pre>
       </div>
     ),
@@ -65,7 +71,9 @@ const clients = [
     name: 'Claude Code',
     steps: (url: string) => (
       <div className="space-y-2">
-        <p>Run this, then use <code className="font-mono text-xs">/mcp</code> in Claude Code to sign in:</p>
+        <p>
+          Run this, then use <code className="font-mono text-xs">/mcp</code> in Claude Code to sign in:
+        </p>
         <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{`claude mcp add --transport http postview ${url}`}</pre>
       </div>
     ),
@@ -107,7 +115,8 @@ export function ConnectPage() {
             <div className="flex items-center gap-2 text-sm">
               {info.lastSeen ? (
                 <>
-                  <CheckCircle2 size={16} className="text-accent" /> Connected. Your assistant last used <code className="font-mono text-xs">{info.lastSeen.tool}</code> {relativeTime(info.lastSeen.at)}.
+                  <CheckCircle2 size={16} className="text-accent" /> Connected. Your assistant last used{' '}
+                  <code className="font-mono text-xs">{info.lastSeen.tool}</code> {relativeTime(info.lastSeen.at)}.
                 </>
               ) : (
                 <>
@@ -121,6 +130,7 @@ export function ConnectPage() {
             <div className="mb-3 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
               {clients.map((c) => (
                 <button
+                  type="button"
                   key={c.id}
                   onClick={() => setTab(c.id)}
                   className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${tab === c.id ? 'border-accent' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}
@@ -154,7 +164,14 @@ function ApiKeys({ baseUrl }: { baseUrl: string }) {
   const [label, setLabel] = useState('')
   const [created, setCreated] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
-  const load = useCallback(() => api.get<{ keys: ApiKey[] }>('/_api/keys').then((r) => setKeys(r.keys)).catch(setError), [])
+  const load = useCallback(
+    () =>
+      api
+        .get<{ keys: ApiKey[] }>('/_api/keys')
+        .then((r) => setKeys(r.keys))
+        .catch(setError),
+    [],
+  )
   useEffect(() => {
     load()
   }, [load])
@@ -202,7 +219,12 @@ function ApiKeys({ baseUrl }: { baseUrl: string }) {
               <span className="min-w-0 flex-1 truncate">{k.label}</span>
               <code className="font-mono text-xs text-zinc-500">{k.prefix}…</code>
               <span className="text-xs text-zinc-500">{k.lastUsedAt ? `used ${relativeTime(k.lastUsedAt)}` : 'never used'}</span>
-              <button className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Revoke" onClick={() => api.del(`/_api/keys/${k.id}`).then(load).catch(setError)}>
+              <button
+                type="button"
+                className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Revoke"
+                onClick={() => api.del(`/_api/keys/${k.id}`).then(load).catch(setError)}
+              >
                 <Trash2 size={15} />
               </button>
             </div>

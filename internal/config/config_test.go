@@ -25,6 +25,8 @@ func TestLoadRejectsBadValues(t *testing.T) {
 		{"POSTVIEW_BASE_URL": "https://a.example.com", "POSTVIEW_CONTENT_DOMAIN": "x.com", "POSTVIEW_DEV_LOGIN": "true"},
 		{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": ":8080"},
 		{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": "0.0.0.0:8080"},
+		{"POSTVIEW_ALLOWED_DOMAINS": "deducta"},
+		{"POSTVIEW_ALLOWED_DOMAINS": "ada@deducta.ai"},
 	}
 	for _, c := range cases {
 		if _, err := Load(env(c)); err == nil {
@@ -43,5 +45,15 @@ func TestDevLoginListensOnLoopback(t *testing.T) {
 	}
 	if _, err := Load(env(map[string]string{"POSTVIEW_DEV_LOGIN": "true", "POSTVIEW_LISTEN": "[::1]:9000"})); err != nil {
 		t.Fatalf("IPv6 loopback should be allowed: %v", err)
+	}
+}
+
+func TestAllowedDomains(t *testing.T) {
+	cfg, err := Load(env(map[string]string{"POSTVIEW_ALLOWED_DOMAINS": " @Deducta.ai, example.com "}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Secrets().Domains; len(got) != 2 || got[0] != "deducta.ai" || got[1] != "example.com" {
+		t.Fatalf("got %v", got)
 	}
 }

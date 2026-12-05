@@ -44,6 +44,7 @@ type Artifacts struct {
 	contentURL func(slug string) string
 	guard      StorageGuard
 	data       DataStore
+	sealer     *auth.Sealer
 
 	passwordAttempts            *ratelimit.Limiter
 	passwordAttemptsPerArtifact *ratelimit.Limiter
@@ -59,12 +60,13 @@ type ArtifactsDeps struct {
 	ContentURL func(slug string) string
 	Guard      StorageGuard
 	Data       DataStore
+	Sealer     *auth.Sealer
 }
 
 func NewArtifacts(d ArtifactsDeps) *Artifacts {
 	return &Artifacts{
 		store: d.Store, blobs: d.Blobs, kinds: d.Kinds, policy: d.Policy, settings: d.Settings, audit: d.Audit,
-		contentURL: d.ContentURL, guard: d.Guard, data: d.Data,
+		contentURL: d.ContentURL, guard: d.Guard, data: d.Data, sealer: d.Sealer,
 		passwordAttempts:            ratelimit.New(10, 10*time.Minute),
 		passwordAttemptsPerArtifact: ratelimit.New(100, 10*time.Minute),
 	}
@@ -147,6 +149,7 @@ func notVisible(p access.Principal) error {
 type ListFilter struct {
 	Mine    bool
 	Query   string
+	Tags    []string
 	Deleted bool
 }
 
@@ -154,7 +157,7 @@ func (s *Artifacts) List(ctx context.Context, p access.Principal, f ListFilter) 
 	if !p.Authenticated() {
 		return nil, domain.ErrUnauthorized
 	}
-	filter := store.ArtifactFilter{Search: f.Query, OnlyDeleted: f.Deleted}
+	filter := store.ArtifactFilter{Search: f.Query, Tags: f.Tags, OnlyDeleted: f.Deleted}
 	if f.Mine {
 		filter.OwnerID = p.UserID()
 	}
@@ -235,6 +238,8 @@ func (s *Artifacts) Upload(ctx context.Context, p access.Principal, hash string,
 type PublishInput struct {
 	Artifact        string             `json:"artifact,omitempty"`
 	Title           string             `json:"title,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	Tags            []string           `json:"tags,omitempty"`
 	Slug            string             `json:"slug,omitempty"`
 	Kind            string             `json:"kind,omitempty"`
 	Mode            PublishMode        `json:"mode,omitempty"`
@@ -276,8 +281,16 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 		if !s.policy.Can(p, access.Write, a) {
 			return nil, domain.NewError(domain.ErrForbidden, "you can view this artifact but not publish to it")
 		}
+		if (in.Description != "" || in.Tags != nil) && !s.policy.Can(p, access.Manage, a) {
+			return nil, domain.NewError(domain.ErrForbidden, "only the owner or an administrator can change this artifact's description or tags")
+		}
 		existing = a
 	}
+	description, err := normalizeDescription(in.Description)
+	if err != nil {
+		return nil, err
+	}
+	in.Description = description
 
 	files, err := s.prepareFiles(ctx, in.Files)
 	if err != nil {
@@ -306,6 +319,12 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 	var result *PublishResult
 	err = s.store.WithTx(ctx, func(tx store.Store) error {
 		var err error
+		var tags []string
+		if in.Tags != nil {
+			if tags, err = resolveTags(ctx, tx, in.Tags); err != nil {
+				return err
+			}
+		}
 		if existing == nil {
 			result, err = s.create(ctx, tx, p, in, title, kind.Name(), manifest, built.DataConfig)
 		} else {
@@ -313,6 +332,19 @@ func (s *Artifacts) Publish(ctx context.Context, p access.Principal, in PublishI
 		}
 		if err != nil {
 			return err
+		}
+		if in.Description != "" && existing != nil {
+			a := &result.Artifact.Artifact
+			a.Description = in.Description
+			if err := tx.UpdateArtifact(ctx, a); err != nil {
+				return err
+			}
+		}
+		if tags != nil {
+			if err := tx.SetArtifactTags(ctx, result.Artifact.ID, tags); err != nil {
+				return err
+			}
+			result.Artifact.Tags = tags
 		}
 		return tx.AddBlobRefs(ctx, result.Artifact.ID, refs)
 	})
@@ -337,7 +369,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 	if !level.Valid() {
 		return nil, domain.NewError(domain.ErrInvalid, "access must be private, internal_view, internal_write, public_password or public")
 	}
-	passwordHash, err := passwordFor(level, in.Password, "")
+	passwordHash, passwordSealed, err := s.passwordFor(level, in.Password, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -356,7 +388,7 @@ func (s *Artifacts) create(ctx context.Context, tx store.Store, p access.Princip
 	}
 
 	now := time.Now()
-	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, CreatedAt: now, UpdatedAt: now}
+	a := &domain.Artifact{ID: newID(), Slug: slug, Title: title, Description: in.Description, Tags: []string{}, Kind: kind, OwnerID: p.UserID(), Access: level, PasswordHash: passwordHash, PasswordSealed: passwordSealed, CreatedAt: now, UpdatedAt: now}
 	v := &domain.Version{ID: newID(), ArtifactID: a.ID, Number: 1, Kind: kind, Manifest: manifest, DataConfig: dataConfig, Message: in.Message, CreatedBy: p.UserID(), CreatedAt: now, UpdatedAt: now}
 	if err := tx.CreateArtifact(ctx, a); err != nil {
 		return nil, err
@@ -417,20 +449,56 @@ func (s *Artifacts) update(ctx context.Context, tx store.Store, p access.Princip
 	return &PublishResult{Artifact: view, Version: *v, URL: view.URL, Mode: mode}, nil
 }
 
-func passwordFor(level domain.AccessLevel, password, current string) (string, error) {
+// passwordFor returns the hash that checks a visitor's password and the sealed copy admins can read back.
+func (s *Artifacts) passwordFor(level domain.AccessLevel, password, currentHash, currentSealed string) (hash, sealed string, err error) {
 	if level != domain.AccessPublicPassword {
-		return "", nil
+		return "", "", nil
 	}
 	if password == "" {
-		if current != "" {
-			return current, nil
+		if currentHash != "" {
+			return currentHash, currentSealed, nil
 		}
-		return "", domain.NewError(domain.ErrInvalid, "set a password for public, password-protected access")
+		return "", "", domain.NewError(domain.ErrInvalid, "set a password for public, password-protected access")
 	}
 	if len(password) < 6 {
-		return "", domain.NewError(domain.ErrInvalid, "passwords must be at least 6 characters")
+		return "", "", domain.NewError(domain.ErrInvalid, "passwords must be at least 6 characters")
 	}
-	return auth.HashPassword(password)
+	if hash, err = auth.HashPassword(password); err != nil {
+		return "", "", err
+	}
+	if s.sealer != nil {
+		if sealed, err = s.sealer.Seal(password); err != nil {
+			return "", "", err
+		}
+	}
+	return hash, sealed, nil
+}
+
+// RevealPassword returns the password of a public, password-protected artifact to a signed-in
+// member. Signing in already opens the artifact, so the password only matters for sharing it outside.
+func (s *Artifacts) RevealPassword(ctx context.Context, p access.Principal, ref string) (string, error) {
+	if !p.Authenticated() {
+		return "", domain.ErrUnauthorized
+	}
+	a, err := s.Find(ctx, ref)
+	if err != nil {
+		return "", err
+	}
+	if !s.policy.Can(p, access.View, a) {
+		return "", notVisible(p)
+	}
+	if a.Access != domain.AccessPublicPassword {
+		return "", domain.NewError(domain.ErrInvalid, "this artifact is not password protected")
+	}
+	if a.PasswordSealed == "" || s.sealer == nil {
+		return "", domain.NewError(domain.ErrInvalid, "this password was set before passwords could be shown; set a new one to see it here")
+	}
+	password, err := s.sealer.Open(a.PasswordSealed)
+	if err != nil {
+		return "", domain.NewError(domain.ErrInvalid, "this password can't be decrypted, probably because the instance secret changed; set a new one")
+	}
+	s.audit.Record(ctx, p.User, "artifact.password_reveal", "artifact", a.ID, map[string]string{"slug": a.Slug})
+	return password, nil
 }
 
 func defaultTitle(files []artifact.File) string {
@@ -448,11 +516,13 @@ func defaultTitle(files []artifact.File) string {
 }
 
 type ArtifactPatch struct {
-	Title    *string             `json:"title,omitempty"`
-	Slug     *string             `json:"slug,omitempty"`
-	Access   *domain.AccessLevel `json:"access,omitempty"`
-	Password *string             `json:"password,omitempty"`
-	OwnerID  *string             `json:"ownerId,omitempty"`
+	Title       *string             `json:"title,omitempty"`
+	Description *string             `json:"description,omitempty"`
+	Tags        *[]string           `json:"tags,omitempty"`
+	Slug        *string             `json:"slug,omitempty"`
+	Access      *domain.AccessLevel `json:"access,omitempty"`
+	Password    *string             `json:"password,omitempty"`
+	OwnerID     *string             `json:"ownerId,omitempty"`
 }
 
 func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, patch ArtifactPatch) (*ArtifactView, error) {
@@ -473,6 +543,23 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 			if t := strings.TrimSpace(*patch.Title); t != "" {
 				a.Title = t
 			}
+		}
+		if patch.Description != nil {
+			d, err := normalizeDescription(*patch.Description)
+			if err != nil {
+				return err
+			}
+			a.Description = d
+		}
+		if patch.Tags != nil {
+			tags, err := resolveTags(ctx, tx, *patch.Tags)
+			if err != nil {
+				return err
+			}
+			if err := tx.SetArtifactTags(ctx, a.ID, tags); err != nil {
+				return err
+			}
+			a.Tags = tags
 		}
 		if patch.Slug != nil && *patch.Slug != a.Slug {
 			if err := ValidateSlug(*patch.Slug); err != nil {
@@ -496,11 +583,11 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 		if patch.Password != nil {
 			password = *patch.Password
 		}
-		hash, err := passwordFor(level, password, a.PasswordHash)
+		hash, sealed, err := s.passwordFor(level, password, a.PasswordHash, a.PasswordSealed)
 		if err != nil {
 			return err
 		}
-		a.Access, a.PasswordHash = level, hash
+		a.Access, a.PasswordHash, a.PasswordSealed = level, hash, sealed
 		if patch.OwnerID != nil && *patch.OwnerID != a.OwnerID {
 			if !p.User.IsAdmin() {
 				return domain.NewError(domain.ErrForbidden, "only administrators can transfer ownership")
@@ -529,6 +616,9 @@ func (s *Artifacts) Update(ctx context.Context, p access.Principal, ref string, 
 	}
 	if patch.OwnerID != nil {
 		detail["ownerId"] = *patch.OwnerID
+	}
+	if patch.Tags != nil {
+		detail["tags"] = a.Tags
 	}
 	s.audit.Record(ctx, p.User, "artifact.update", "artifact", a.ID, detail)
 	return s.view(ctx, p, a, nil), nil

@@ -17,7 +17,7 @@ test:
 
 lint:
 	go vet ./...
-	cd web && npm run typecheck
+	cd web && npm run typecheck && npm run lint
 
 dev:
 	POSTVIEW_DEV_LOGIN=true POSTVIEW_DATA_DIR=./data go run ./cmd/postview serve

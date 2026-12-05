@@ -106,14 +106,20 @@ export function BackupsTab() {
         {targetError ? (
           <p className="text-sm text-red-700 dark:text-red-400">{targetError}</p>
         ) : (
-          snapshots.length > 0 && <p className="text-sm text-zinc-500">{snapshots.length} snapshot(s) in the target. Latest: {snapshots[snapshots.length - 1]}</p>
+          snapshots.length > 0 && (
+            <p className="text-sm text-zinc-500">
+              {snapshots.length} snapshot(s) in the target. Latest: {snapshots[snapshots.length - 1]}
+            </p>
+          )
         )}
       </Card>
 
       <Card className="space-y-4 p-5">
         <div>
           <h3 className="font-semibold">Schedule and target</h3>
-          <p className="text-sm text-zinc-500">Store backups somewhere that doesn't share the data disk: a bucket in another region, or a separately mounted volume.</p>
+          <p className="text-sm text-zinc-500">
+            Store backups somewhere that doesn't share the data disk: a bucket in another region, or a separately mounted volume.
+          </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} /> Back up automatically
@@ -145,16 +151,24 @@ export function BackupsTab() {
               <Input id="prefix" value={t.prefix ?? ''} onChange={(e) => setTarget({ prefix: e.target.value })} placeholder="postview" />
             </Field>
             <Field label="Endpoint" hint="Leave empty for AWS. For R2, MinIO or GCS enter its S3 endpoint URL." htmlFor="endpoint">
-              <Input id="endpoint" value={t.endpoint ?? ''} onChange={(e) => setTarget({ endpoint: e.target.value })} placeholder="https://s3.us-east-1.amazonaws.com" />
+              <Input
+                id="endpoint"
+                value={t.endpoint ?? ''}
+                onChange={(e) => setTarget({ endpoint: e.target.value })}
+                placeholder="https://s3.us-east-1.amazonaws.com"
+              />
             </Field>
             <Field label="Region" htmlFor="region">
               <Input id="region" value={t.region ?? ''} onChange={(e) => setTarget({ region: e.target.value })} placeholder="us-east-1" />
             </Field>
             <p className={`text-sm sm:col-span-2 ${keysSet ? 'text-zinc-500' : 'text-amber-700 dark:text-amber-400'}`}>
-              {keysSet ? 'Access keys are set through environment variables.' : 'Set POSTVIEW_S3_ACCESS_KEY_ID and POSTVIEW_S3_SECRET_ACCESS_KEY in the server environment and restart.'}
+              {keysSet
+                ? 'Access keys are set through environment variables.'
+                : 'Set POSTVIEW_S3_ACCESS_KEY_ID and POSTVIEW_S3_SECRET_ACCESS_KEY in the server environment and restart.'}
             </p>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={!!t.pathStyle} onChange={(e) => setTarget({ pathStyle: e.target.checked })} /> Path-style URLs (MinIO and some providers)
+              <input type="checkbox" checked={!!t.pathStyle} onChange={(e) => setTarget({ pathStyle: e.target.checked })} /> Path-style URLs (MinIO and some
+              providers)
             </label>
           </div>
         )}
@@ -169,7 +183,11 @@ export function BackupsTab() {
       <Card className="space-y-2 p-5 text-sm">
         <h3 className="font-semibold">Restoring</h3>
         <p className="text-zinc-600 dark:text-zinc-400">Stop the server, point POSTVIEW_DATA_DIR at an empty directory, then run:</p>
-        <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">{t.kind === 's3' ? `POSTVIEW_S3_ACCESS_KEY_ID=… POSTVIEW_S3_SECRET_ACCESS_KEY=… \\\n  postview restore --from s3://${t.bucket || 'bucket'}/${t.prefix || ''}` : `postview restore --from ${t.path || '/backups'}`}</pre>
+        <pre className="overflow-x-auto rounded-md bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-950">
+          {t.kind === 's3'
+            ? `POSTVIEW_S3_ACCESS_KEY_ID=… POSTVIEW_S3_SECRET_ACCESS_KEY=… \\\n  postview restore --from s3://${t.bucket || 'bucket'}/${t.prefix || ''}`
+            : `postview restore --from ${t.path || '/backups'}`}
+        </pre>
       </Card>
     </div>
   )

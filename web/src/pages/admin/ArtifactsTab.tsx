@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PasswordReveal } from '../../components/PasswordReveal'
 import { Card, ErrorBanner, Select, Spinner } from '../../components/ui'
 import { api } from '../../lib/api'
 import { accessLabel } from '../../lib/access'
@@ -32,7 +33,11 @@ export function ArtifactsTab() {
     <div className="space-y-3">
       <ErrorBanner error={error} />
       <p className="text-sm text-zinc-500">
-        {rows.length} artifacts using {bytes(total)}. Archived artifacts are on the <Link to="/" className="underline">Artifacts</Link> page under Archived.
+        {rows.length} artifacts using {bytes(total)}. Archived artifacts are on the{' '}
+        <Link to="/" className="underline">
+          Artifacts
+        </Link>{' '}
+        page under Archived.
       </p>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -54,7 +59,10 @@ export function ArtifactsTab() {
                     {r.title}
                   </Link>
                 </td>
-                <td className="whitespace-nowrap px-4 py-2">{accessLabel(r.access)}</td>
+                <td className="whitespace-nowrap px-4 py-2">
+                  {accessLabel(r.access)}
+                  {r.access === 'public_password' && <PasswordReveal artifactId={r.id} className="mt-1" />}
+                </td>
                 <td className="whitespace-nowrap px-4 py-2 tabular-nums">{bytes(r.fileBytes)}</td>
                 <td className="whitespace-nowrap px-4 py-2 tabular-nums">{r.dataBytes ? bytes(r.dataBytes) : '–'}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-zinc-500">{relativeTime(r.updatedAt)}</td>

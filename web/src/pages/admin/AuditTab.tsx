@@ -18,6 +18,7 @@ export function AuditTab() {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads the first page once; later pages come from "Load more"
   useEffect(() => {
     load()
   }, [])
@@ -37,7 +38,7 @@ export function AuditTab() {
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <button className="text-sm text-accent hover:underline" onClick={exportJson}>
+        <button type="button" className="text-sm text-accent hover:underline" onClick={exportJson}>
           Export JSON
         </button>
       </div>
@@ -64,7 +65,7 @@ export function AuditTab() {
         </table>
       </Card>
       {hasMore && (
-        <button className="text-sm text-accent hover:underline" onClick={() => load(entries[entries.length - 1].id)}>
+        <button type="button" className="text-sm text-accent hover:underline" onClick={() => load(entries[entries.length - 1].id)}>
           Load more
         </button>
       )}

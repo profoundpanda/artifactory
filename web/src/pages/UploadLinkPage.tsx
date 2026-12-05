@@ -4,7 +4,7 @@ import { DropZone } from '../components/DropZone'
 import { Button, Card, ErrorBanner, PageHeader, Spinner } from '../components/ui'
 import { api } from '../lib/api'
 import { accessLabel } from '../lib/access'
-import { type LocalFile } from '../lib/upload'
+import type { LocalFile } from '../lib/upload'
 import type { AccessLevel, PublishResult } from '../lib/types'
 
 interface Link {
@@ -50,12 +50,17 @@ export function UploadLinkPage() {
   const o = link.options
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title={o.title || 'Upload files'} description="Your assistant asked you to upload files here. They'll be published as soon as you upload them." />
+      <PageHeader
+        title={o.title || 'Upload files'}
+        description="Your assistant asked you to upload files here. They'll be published as soon as you upload them."
+      />
       <Card className="space-y-4 p-5">
         <ErrorBanner error={error} />
         <DropZone files={files} onFiles={setFiles} />
         <p className="text-sm text-zinc-500">
-          {o.artifact ? `Updates ${o.artifact} (${o.mode === 'overwrite' ? 'replacing the current version' : 'as a new version'}).` : `Access: ${accessLabel(o.access ?? 'internal_view')}.`}
+          {o.artifact
+            ? `Updates ${o.artifact} (${o.mode === 'overwrite' ? 'replacing the current version' : 'as a new version'}).`
+            : `Access: ${accessLabel(o.access ?? 'internal_view')}.`}
         </p>
         <Button className="w-full" onClick={publish} disabled={!files.length || !!progress}>
           {progress || 'Publish'}

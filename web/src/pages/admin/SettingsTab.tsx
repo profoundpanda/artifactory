@@ -14,12 +14,25 @@ interface Limits {
 interface Settings {
   googleConfigured: boolean
   allowedDomains: string[]
+  domainsPinned: boolean
   defaultAccess: AccessLevel
   sessionDays: number
   limits: Limits
 }
 
-function Section({ title, description, children, onSave, saving }: { title: string; description: string; children: React.ReactNode; onSave: () => void; saving: boolean }) {
+function Section({
+  title,
+  description,
+  children,
+  onSave,
+  saving,
+}: {
+  title: string
+  description: string
+  children: React.ReactNode
+  onSave: () => void
+  saving: boolean
+}) {
   return (
     <Card className="space-y-4 p-5">
       <div>
@@ -73,19 +86,54 @@ export function SettingsTab() {
     <div className="space-y-5">
       <ErrorBanner error={error} />
       {saved && <p className="text-sm text-accent">Saved {saved}.</p>}
-      <Section title="Sign-in" description="Who can sign in, and how." saving={saving} onSave={() => save('sign-in', { allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays })}>
+      <Section
+        title="Sign-in"
+        description="Who can sign in, and how."
+        saving={saving}
+        onSave={() =>
+          save(
+            'sign-in',
+            s.domainsPinned ? { sessionDays: s.sessionDays } : { allowedDomains: domains.split(/[,\s]+/).filter(Boolean), sessionDays: s.sessionDays },
+          )
+        }
+      >
         <p className="text-sm text-zinc-500">
-          {s.googleConfigured ? 'Google sign-in is configured through environment variables.' : 'Google sign-in is not configured. Set POSTVIEW_GOOGLE_CLIENT_ID and POSTVIEW_GOOGLE_CLIENT_SECRET in the server environment and restart.'}
+          {s.googleConfigured
+            ? 'Google sign-in is configured through environment variables.'
+            : 'Google sign-in is not configured. Set POSTVIEW_GOOGLE_CLIENT_ID and POSTVIEW_GOOGLE_CLIENT_SECRET in the server environment and restart.'}
         </p>
-        <Field label="Email domains that can join without an invite" hint="Comma-separated. Leave empty to admit invited people only." htmlFor="domains">
-          <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
-        </Field>
+        {s.domainsPinned ? (
+          <Field
+            label="Email domains that can sign in"
+            hint="Set by POSTVIEW_ALLOWED_DOMAINS. Only these addresses can sign in, and they join without an invite."
+            htmlFor="domains"
+          >
+            <Input id="domains" value={domains} disabled />
+          </Field>
+        ) : (
+          <Field label="Email domains that can join without an invite" hint="Comma-separated. Leave empty to admit invited people only." htmlFor="domains">
+            <Input id="domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com" />
+          </Field>
+        )}
         <Field label="Stay signed in for (days)" htmlFor="days">
-          <Input id="days" type="number" min={1} max={365} value={s.sessionDays} onChange={(e) => setS({ ...s, sessionDays: Number(e.target.value) })} className="w-32" />
+          <Input
+            id="days"
+            type="number"
+            min={1}
+            max={365}
+            value={s.sessionDays}
+            onChange={(e) => setS({ ...s, sessionDays: Number(e.target.value) })}
+            className="w-32"
+          />
         </Field>
       </Section>
 
-      <Section title="Defaults" description="Applied to new artifacts when the publisher doesn't choose." saving={saving} onSave={() => save('defaults', { defaultAccess: s.defaultAccess })}>
+      <Section
+        title="Defaults"
+        description="Applied to new artifacts when the publisher doesn't choose."
+        saving={saving}
+        onSave={() => save('defaults', { defaultAccess: s.defaultAccess })}
+      >
         <Field label="Default access" htmlFor="access">
           <Select id="access" value={s.defaultAccess} onChange={(e) => setS({ ...s, defaultAccess: e.target.value as AccessLevel })} className="max-w-xs">
             <option value="private">Only me</option>

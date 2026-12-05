@@ -159,7 +159,7 @@ Every content-origin page can load the data SDK (§7). The `react`, `html` and `
 
 ### 6.4 MCP tools (v1)
 
-`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts`, `get_artifact` (versions, access, link), `set_access` (level and optional password), `restore_version`, `archive_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
+`publish_artifact`, `begin_upload`, `upload_chunk`, `commit_upload`, `create_upload_link`, `list_artifacts` (filter by words or tags), `list_tags`, `get_artifact` (versions, access, link), `update_details` (title, description, tags), `set_access` (level and optional password), `restore_version`, `archive_artifact`, `get_app_data` (owner only, read-only snapshot of collections for debugging).
 
 ---
 
@@ -326,7 +326,7 @@ v1 impls:    google        · sqlite      · fs         · site/html/react/md/sl
 
 - **Origin isolation:** each artifact has its own origin. Sessions are host-only `__Host-` cookies set through the one-time-token handoff, so artifact JavaScript can never reach the dashboard or another artifact.
 - **Data endpoint checks:** data endpoints require JSON content-type, a custom header, and a matching `Origin`.
-- **Passwords:** PBKDF2 hashing with attempt limiting .
+- **Passwords:** PBKDF2 hashing with attempt limiting. A copy is also sealed with AES-GCM under a key derived from the instance secret, so signed-in members can look a password up to share it outside the org (each lookup is audited; signing in already opens the artifact). Anyone holding both `meta.db` and the secret can read them.
 - **No server-side fetches** of user-supplied URLs. Upload size caps.
 - **Security headers:** content responses carry `X-Content-Type-Options` and `Referrer-Policy`. A permissive CSP by default, since artifacts load CDNs, and admin-tightenable.
 
