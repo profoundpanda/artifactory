@@ -13,7 +13,7 @@ Postview is the team's own server for sharing what you build. Everything you pub
 |---|---|
 | A page, report, dashboard, prototype or small tool | One **React component** (`App.jsx`, default export) or one **HTML** file |
 | A document | **Markdown** (`.md`) |
-| A deck | An HTML page with one section per slide, or a `.pptx` file |
+| A deck | One **HTML** page with one section per slide (see Decks), or a `.pptx` file when they ask for PowerPoint |
 | A spreadsheet | `.xlsx` or `.csv` (shown as a read-only grid with download) |
 | A PDF or image | The file itself |
 | A built site | Every file, with `index.html` at the root |
@@ -29,6 +29,17 @@ React components can import `react`, `react-dom`, `lucide-react`, `recharts`, `d
 3. If you can't access the file (for example, it's on the person's computer), call `create_upload_link` and give them the link.
 
 Always reply with the returned `url`.
+
+## Decks
+
+Build an HTML deck unless the person asks for a PowerPoint file. It opens straight in the browser and is quick to revise.
+
+- Lay each slide out as a 16:9 frame (for example 1280×720) scaled to fit the window. Put one idea on each slide, with large type.
+- Draw charts with SVG, `recharts` or `d3`, not images of charts.
+- Arrow keys, Space and PageUp/PageDown move between slides, and Home and End jump to the first and last. Clicking the left or right edge also moves.
+- Show the slide number, and keep the current slide in `location.hash` (`#3`) so links and reloads land on the right slide.
+- Add print styles (`@page { size: 1280px 720px; margin: 0 }`, one slide per page, controls hidden) so viewers can save a PDF.
+- For a `.pptx`, make the file with your own tools and upload it as a binary file. The server's MCP instructions say whether it previews decks in the browser. If it doesn't, viewers get a download.
 
 ## Update
 

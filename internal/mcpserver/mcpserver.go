@@ -24,6 +24,7 @@ type Deps struct {
 	ResourceMetadataURL string
 	DashboardURL        func(path string) string
 	Activity            *service.Activity
+	DeckPreviews        bool
 }
 
 // DataReader lets owners inspect an artifact's live data while debugging.
@@ -37,7 +38,7 @@ func New(d Deps) *Server { return &Server{Deps: d} }
 
 // Handler serves the streamable HTTP MCP endpoint behind bearer authentication.
 func (s *Server) Handler() http.Handler {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "postview", Title: "Postview", Version: version.Version}, &mcp.ServerOptions{Instructions: instructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "postview", Title: "Postview", Version: version.Version}, &mcp.ServerOptions{Instructions: instructionsFor(s.DeckPreviews)})
 	s.register(srv)
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{
 		Stateless:           true,
