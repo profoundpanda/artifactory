@@ -160,13 +160,13 @@ type providerView struct {
 }
 
 type sessionView struct {
-	User          *domain.User   `json:"user"`
-	Providers     []providerView `json:"providers"`
-	SetupNeeded   bool           `json:"setupNeeded"`
+	User        *domain.User   `json:"user"`
+	Providers   []providerView `json:"providers"`
+	SetupNeeded bool           `json:"setupNeeded"`
 	// SignInDomains lists the only email domains that can sign in, when POSTVIEW_ALLOWED_DOMAINS sets them.
 	SignInDomains []string `json:"signInDomains,omitempty"`
-	ContentDomain string         `json:"contentDomain"`
-	BaseURL       string         `json:"baseUrl"`
+	ContentDomain string   `json:"contentDomain"`
+	BaseURL       string   `json:"baseUrl"`
 }
 
 func (a *API) session(w http.ResponseWriter, r *http.Request) {
